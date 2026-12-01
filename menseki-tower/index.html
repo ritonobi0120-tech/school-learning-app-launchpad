@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>面積の塔</title>
-  <!-- build 20261118-89539 / PUBLIC_LOCAL_ONLY -->
+  <!-- build 20261201-2924 / PUBLIC_LOCAL_ONLY -->
   <link rel="preconnect" href="https://fonts.googleapis.com">
     <link href="https://fonts.googleapis.com/css2?family=DotGothic16&display=swap" rel="stylesheet">
   <style>
@@ -340,6 +340,9 @@ ruby rt { font-size: max(0.5em, 9px); letter-spacing: 0; }
 .peer-card { display: flex; align-items: center; gap: 1vw; flex-shrink: 0; background: #fff3c4; border: 3px solid #c2661f; box-shadow: 4px 4px 0 #1e1d2a; padding: 0.6vh 1vw; min-width: 0; }
 .peer-card .hd { flex-shrink: 0; background: #c2661f; color: #fbf9f2; padding: 1px 10px; font-size: calc(var(--fs) * clamp(12px, 1.9vh, 18px)); white-space: nowrap; }
 .peer-card .tx { font-size: calc(var(--fs) * clamp(18px, 3.3vh, 32px)); color: #2b2a3a; min-width: 0; overflow-wrap: anywhere; line-height: 1.3; }
+.q-recall { display: flex; align-items: center; gap: 1vw; flex-shrink: 0; background: #fbf9f2; border: 3px solid #2b2a3a; box-shadow: 4px 4px 0 #1e1d2a; padding: 0.5vh 1vw; min-width: 0; }
+.q-recall .hd { flex-shrink: 0; background: #2b2a3a; color: #fbf9f2; padding: 1px 10px; font-size: calc(var(--fs) * clamp(12px, 1.9vh, 18px)); white-space: nowrap; }
+.q-recall .tx { font-size: calc(var(--fs) * clamp(17px, 2.9vh, 29px)); color: #2b2a3a; min-width: 0; word-break: keep-all; overflow-wrap: anywhere; line-height: 1.35; }
 .peer-card.dark { background: #d9d2c4; border-color: #8a6a3a; box-shadow: 4px 4px 0 #06070c; }
 
 /* ---- ホーム ---- */
@@ -11439,6 +11442,12 @@ window.MT = window.MT || {}; window.MT.ASSETS = { ending: "data:image/webp;base6
     body.appendChild(right);
     function redrawRight() { const n = buildRight(); right.replaceWith(n); right = n; }
 
+    // 問題文を 消さない: 図が ある 問題や 筆算を 開いた ときは 板に 問題文が 出ないので、板の 上に 書く
+    // （子どもの 報告 2026-12-01「9階で 問題文が 消える」。何a・何ha で 答えるかは 問題文にしか ない）
+    if ((model || hp) && !right.querySelector('.outcome-note')) {
+      left.insertBefore(h('div', { class: 'q-recall' }, [h('span', { class: 'hd', text: '問題' }), h('span', { class: 'tx' }, [UI.txPhrases(q.prompt)])]), pcE || wrap);
+    }
+
     function openBlank() {
       if (!v.step || v.step.kind || !Array.isArray(v.step.parts)) return null;
       const bl = v.step.parts.filter(function (p) { return p && typeof p === 'object' && p.blank; });
@@ -11572,8 +11581,9 @@ window.MT = window.MT || {}; window.MT.ASSETS = { ending: "data:image/webp;base6
       if (rs.ng) { rs.value = ''; rs.ng = false; }
       if (rs.value.length >= 6) return;
       rs.value = (rs.value + k).replace(/^0+(?=\d)/, '');
-      if (rs.value.length >= String(t.answer).length) submit(t);
-      else redrawRight();
+      // けた数が そろっても その場で 判定しない（「答える」か Enter で 出す）。
+      // 子どもの 報告 2026-12-01: 1 のあと 0 を 連打すると 答えの けた数で 止まって 正解に なった（けた数が 答えを 教えていた）
+      redrawRight();
     }
 
     function submit(t) {

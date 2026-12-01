@@ -331,6 +331,9 @@ ruby rt { font-size: max(0.5em, 9px); letter-spacing: 0; }
 .peer-card { display: flex; align-items: center; gap: 1vw; flex-shrink: 0; background: #fff3c4; border: 3px solid #c2661f; box-shadow: 4px 4px 0 #1e1d2a; padding: 0.6vh 1vw; min-width: 0; }
 .peer-card .hd { flex-shrink: 0; background: #c2661f; color: #fbf9f2; padding: 1px 10px; font-size: calc(var(--fs) * clamp(12px, 1.9vh, 18px)); white-space: nowrap; }
 .peer-card .tx { font-size: calc(var(--fs) * clamp(18px, 3.3vh, 32px)); color: #2b2a3a; min-width: 0; overflow-wrap: anywhere; line-height: 1.3; }
+.q-recall { display: flex; align-items: center; gap: 1vw; flex-shrink: 0; background: #fbf9f2; border: 3px solid #2b2a3a; box-shadow: 4px 4px 0 #1e1d2a; padding: 0.5vh 1vw; min-width: 0; }
+.q-recall .hd { flex-shrink: 0; background: #2b2a3a; color: #fbf9f2; padding: 1px 10px; font-size: calc(var(--fs) * clamp(12px, 1.9vh, 18px)); white-space: nowrap; }
+.q-recall .tx { font-size: calc(var(--fs) * clamp(17px, 2.9vh, 29px)); color: #2b2a3a; min-width: 0; word-break: keep-all; overflow-wrap: anywhere; line-height: 1.35; }
 .peer-card.dark { background: #d9d2c4; border-color: #8a6a3a; box-shadow: 4px 4px 0 #06070c; }
 
 /* ---- ホーム ---- */

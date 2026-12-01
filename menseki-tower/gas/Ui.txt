@@ -3914,6 +3914,12 @@
     body.appendChild(right);
     function redrawRight() { const n = buildRight(); right.replaceWith(n); right = n; }
 
+    // 問題文を 消さない: 図が ある 問題や 筆算を 開いた ときは 板に 問題文が 出ないので、板の 上に 書く
+    // （子どもの 報告 2026-12-01「9階で 問題文が 消える」。何a・何ha で 答えるかは 問題文にしか ない）
+    if ((model || hp) && !right.querySelector('.outcome-note')) {
+      left.insertBefore(h('div', { class: 'q-recall' }, [h('span', { class: 'hd', text: '問題' }), h('span', { class: 'tx' }, [UI.txPhrases(q.prompt)])]), pcE || wrap);
+    }
+
     function openBlank() {
       if (!v.step || v.step.kind || !Array.isArray(v.step.parts)) return null;
       const bl = v.step.parts.filter(function (p) { return p && typeof p === 'object' && p.blank; });
@@ -4047,8 +4053,9 @@
       if (rs.ng) { rs.value = ''; rs.ng = false; }
       if (rs.value.length >= 6) return;
       rs.value = (rs.value + k).replace(/^0+(?=\d)/, '');
-      if (rs.value.length >= String(t.answer).length) submit(t);
-      else redrawRight();
+      // けた数が そろっても その場で 判定しない（「答える」か Enter で 出す）。
+      // 子どもの 報告 2026-12-01: 1 のあと 0 を 連打すると 答えの けた数で 止まって 正解に なった（けた数が 答えを 教えていた）
+      redrawRight();
     }
 
     function submit(t) {
