@@ -5568,6 +5568,8 @@
     q.figure.pieceEdges = true;
     // 重なりが 見えるように 2つの 長方形を すける 色で（本人の 目通し 2026-10-06）
     q.figure.pieceColors = ['#8fc7ff', '#ffb0a0', '#b8e6a0'];
+    // 辺の 数 ぜんぶに「はしから はしまで」の しるし。2つの わくの 線が 交わって、数が たての 辺か よこの 辺か 分からない（子どもの 報告 2026-12-03 地下12階）
+    q.figure.markEdges = true;
     return q;
   }
 

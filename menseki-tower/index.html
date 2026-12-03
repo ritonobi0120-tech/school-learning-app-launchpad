@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>面積の塔</title>
-  <!-- build 20261201-2924 / PUBLIC_LOCAL_ONLY -->
+  <!-- build 20261203-60398 / PUBLIC_LOCAL_ONLY -->
   <link rel="preconnect" href="https://fonts.googleapis.com">
     <link href="https://fonts.googleapis.com/css2?family=DotGothic16&display=swap" rel="stylesheet">
   <style>
@@ -6297,6 +6297,8 @@ ruby rt { font-size: max(0.5em, 9px); letter-spacing: 0; }
     q.figure.pieceEdges = true;
     // 重なりが 見えるように 2つの 長方形を すける 色で（本人の 目通し 2026-10-06）
     q.figure.pieceColors = ['#8fc7ff', '#ffb0a0', '#b8e6a0'];
+    // 辺の 数 ぜんぶに「はしから はしまで」の しるし。2つの わくの 線が 交わって、数が たての 辺か よこの 辺か 分からない（子どもの 報告 2026-12-03 地下12階）
+    q.figure.markEdges = true;
     return q;
   }
 
@@ -9028,7 +9030,8 @@ window.MT = window.MT || {}; window.MT.ASSETS = { ending: "data:image/webp;base6
           return f.horiz ? Math.abs(d.y - f.pe) < 3 && d.x > f.own.x1 + 3 && d.x < f.own.x2 - 3 : Math.abs(d.x - f.pe) < 3 && d.y > f.own.y1 + 3 && d.y < f.own.y2 - 3;
         });
         const short = dotted || (f.horiz ? f.len < f.tw * 1.1 : f.len < f.th * 1.5);
-        f.bracket = !!(short || partial || junction) && !f.opt.help && !f.opt.lit;
+        // markEdges の 図（地下の 重ねた 形）は 全部の 辺の 数に しるしを つける。わくの 線が 交わって、数が たてか よこか 分からない（子どもの 報告 2026-12-03 地下12階）
+        f.bracket = !!(short || partial || junction || spec.markEdges) && !f.opt.help && !f.opt.lit;
       });
 
       // たての 辺の 数を しるしの はしの 先（真上・真下）に 置くと、横の 長さに 読める 場所が ある（ずかんの ほねの王。2026-11-18）
@@ -9066,6 +9069,8 @@ window.MT = window.MT || {}; window.MT.ASSETS = { ending: "data:image/webp;base6
             out.push({ box: c.box, t: t, k: 0, moved: c.moved });
           });
           const lo = Math.min(f.pa, f.pb), hi = Math.max(f.pa, f.pb);
+          // markEdges の 図では、たての 辺の 数を しるしの はしの 先（上・下）に 置かない。横の 辺の 数に 見える（子どもの 報告 2026-12-03 地下12階）
+          if (spec.markEdges && !f.horiz) return out;
           [-1, 1].forEach(function (sgn) {
             const cx = f.horiz ? (sgn < 0 ? lo - 5 - f.tw / 2 : hi + 5 + f.tw / 2) : f.pe + f.dir * (8 + f.tw / 2 + 2);
             const cy = f.horiz ? f.pe + f.dir * (8 + f.th / 2 - 2) : (sgn < 0 ? lo - 4 - f.th / 2 : hi + 4 + f.th / 2);
@@ -9243,7 +9248,7 @@ window.MT = window.MT || {}; window.MT.ASSETS = { ending: "data:image/webp;base6
         if (j.line > 0) flags.push('線の上');
         if (j.inside > 0.34 && !spec.pieceEdges) flags.push('図の中');   // 正方形パズルは 中の 区切りの 数が 図の 中に 入る
         if (!f.bracket && j.near) flags.push('ほかの辺に近い');
-        audit.push({ text: f.text, bracket: !!f.bracket, flags: flags });
+        audit.push({ text: f.text, bracket: !!f.bracket, flags: flags, end: !!(f.cand && f.cand.end), horiz: f.horiz });
       });
       free.forEach(function (f) { occupied.push(f.box); });
     }
