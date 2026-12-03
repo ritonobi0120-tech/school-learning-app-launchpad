@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>面積の塔</title>
-  <!-- build 20261203-63977 / PUBLIC_LOCAL_ONLY -->
+  <!-- build 20261203-72040 / PUBLIC_LOCAL_ONLY -->
   <link rel="preconnect" href="https://fonts.googleapis.com">
     <link href="https://fonts.googleapis.com/css2?family=DotGothic16&display=swap" rel="stylesheet">
   <style>
@@ -8587,6 +8587,7 @@ window.MT = window.MT || {}; window.MT.ASSETS = { ending: "data:image/webp;base6
         svg('line', { x1: fx, y1: fy, x2: tx, y2: ty, stroke: col, 'stroke-width': 2, 'stroke-dasharray': '5 4', opacity: 0.75 }, g);
         svg('circle', { cx: fx, cy: fy, r: Math.max(4, Math.min(7, geo.cell * 0.22)), fill: col, stroke: '#fbf9f2', 'stroke-width': 1.5 }, g);
         (pl.extDots = pl.extDots || []).push({ x: fx, y: fy });
+        (pl.extLines = pl.extLines || []).push({ x1: Math.min(fx, tx), x2: Math.max(fx, tx), y1: Math.min(fy, ty), y2: Math.max(fy, ty) });
       });
     }
 
@@ -9137,9 +9138,12 @@ window.MT = window.MT || {}; window.MT.ASSETS = { ending: "data:image/webp;base6
           if (spec.markEdges && !f.horiz) return out;
           [-1, 1].forEach(function (sgn) {
             const cx = f.horiz ? (sgn < 0 ? lo - 5 - f.tw / 2 : hi + 5 + f.tw / 2) : f.pe + f.dir * (8 + f.tw / 2 + 2);
-            const cy = f.horiz ? f.pe + f.dir * (8 + f.th / 2 - 2) : (sgn < 0 ? lo - 4 - f.th / 2 : hi + 4 + f.th / 2);
-            const c = clampBox({ x1: cx - f.tw / 2, x2: cx + f.tw / 2, y1: cy - f.th / 2, y2: cy + f.th / 2 }, f);
-            out.push({ box: c.box, t: 0.5, k: 0.6, moved: c.moved, end: true });
+            // よこの 辺の 数は、しるしの 線と 同じ 高さを 先に ためす（しるしの 線を 数の まん中まで のばして つなぐ。子どもの 報告 2026-12-03）。
+            // 辺の 線に かかる ときは 前からの 少し 外がわ
+            (f.horiz ? [f.pe + f.dir * 8, f.pe + f.dir * (8 + f.th / 2 - 2)] : [sgn < 0 ? lo - 4 - f.th / 2 : hi + 4 + f.th / 2]).forEach(function (cy, i) {
+              const c = clampBox({ x1: cx - f.tw / 2, x2: cx + f.tw / 2, y1: cy - f.th / 2, y2: cy + f.th / 2 }, f);
+              out.push({ box: c.box, t: 0.5, k: 0.6 + i * 0.05, moved: c.moved, end: true });
+            });
           });
           // せまい すきまの たての 辺（すきまより 数の はばが 広いと、ほかの 辺の 線に のる。地下22階。2026-11-18）:
           //  数を しるしの はしの 真上・真下にも 置ける。ただし 点線が 出て いる 角と、左右を 図に はさまれた 道・あなの 中（横の 長さに 見える）は のぞく
@@ -9181,6 +9185,9 @@ window.MT = window.MT || {}; window.MT.ASSETS = { ending: "data:image/webp;base6
         let line = 0;
         const grown = { x1: bx.x1 - 2, x2: bx.x2 + 2, y1: bx.y1 - 2, y2: bx.y2 + 2 };
         segs.forEach(function (s) { if (boxSegDist(grown, s) === 0) line += 1; });
+        // 寸法線の 点線の 上にも のせない（その 寸法線の 数に 見える。地下19階の「1m」2026-12-03）
+        let dash = 0;
+        (pl.extLines || []).forEach(function (s) { if (boxSegDist(bx, s) === 0) dash += 1; });
         const inside = insideFrac(bx);
         const dOwn = boxSegDist(bx, f.own);
         let dOther = Infinity;
@@ -9192,11 +9199,18 @@ window.MT = window.MT || {}; window.MT.ASSETS = { ending: "data:image/webp;base6
         const b1 = f.horiz ? bx.x1 : bx.y1, b2 = f.horiz ? bx.x2 : bx.y2;
         const over = Math.max(0, lo - b1) + Math.max(0, b2 - hi);
         const span = over / (b2 - b1);
-        return { lab: lab / area, line: line, inside: inside, near: near, dOwn: dOwn, dOther: dOther, span: span };
+        // ほかの 辺の 真上・真横（数の はばの 3わり 以上が その 辺に 向き合う）で、すぐ そばに ある ときの きょり
+        let face = Infinity;
+        f.others.forEach(function (s) {
+          const ov = s.h ? Math.min(bx.x2, s.x2) - Math.max(bx.x1, s.x1) : Math.min(bx.y2, s.y2) - Math.max(bx.y1, s.y1);
+          if (ov <= (s.h ? bx.x2 - bx.x1 : bx.y2 - bx.y1) * 0.3) return;
+          face = Math.min(face, s.h ? Math.max(s.y1 - bx.y2, bx.y1 - s.y1, 0) : Math.max(s.x1 - bx.x2, bx.x1 - s.x1, 0));
+        });
+        return { lab: lab / area, line: line, inside: inside, near: near, dOwn: dOwn, dOther: dOther, span: span, face: face, dash: dash };
       };
       const cost = function (f, c, fixed) {
         const j = judge(f, c.box, fixed);
-        let v = j.lab * 12 + j.line * 8 + j.inside * 7 + c.moved * 0.2;
+        let v = j.lab * 12 + j.line * 8 + j.inside * 7 + j.dash * 2 + c.moved * 0.2;
         if (j.near) v += 3 * (1 - Math.min(1, j.dOther / Math.max(1, Math.max((f.bracket ? 6 : j.dOwn) * 1.6, (f.bracket ? 6 : j.dOwn) + 6))));
         if (!f.bracket) v += j.span * 2;
         v += Math.abs(c.t - 0.5) * 1.2 + c.k * 0.8;
@@ -9221,7 +9235,8 @@ window.MT = window.MT || {}; window.MT.ASSETS = { ending: "data:image/webp;base6
         if (f.bracket || f.opt.help || f.opt.lit) return;
         const fixed = free.filter(function (o) { return o !== f; }).map(function (o) { return o.box; });
         const j = judge(f, f.box, fixed);
-        if (j.near || j.span > 0.25 || j.lab > 0.05 || j.line > 0 || j.inside > 0.2) { f.bracket = true; changed = true; }
+        // ほかの 辺の 真上・真横の すぐ そば（かいだんの 角の 中 など）は、その 辺の 数に 読める（子どもの 報告 2026-12-03「たてか よこか 分からない」）
+        if (j.near || j.span > 0.25 || j.lab > 0.05 || j.line > 0 || j.inside > 0.2 || j.face < 18) { f.bracket = true; changed = true; }
       });
       if (changed) { free.forEach(function (f) { f.box = null; }); solve(3); }
       // たての 数と よこの 数が すぐ そばに ならぶと 入れかわって 読める（へこみの 角）。どちらにも しるしを つける
@@ -9297,6 +9312,20 @@ window.MT = window.MT || {}; window.MT.ASSETS = { ending: "data:image/webp;base6
             svg('line', { x1: x1 - tk, y1: y1, x2: x1 + tk, y2: y1, stroke: color, 'stroke-width': 2 }, g);
             svg('line', { x1: x1 - tk, y1: y2, x2: x1 + tk, y2: y2, stroke: color, 'stroke-width': 2 }, g);
           }
+          // しるしの はしの 先に 置いた 数は、しるしの 線を 数まで のばして つなぐ。数が その しるしの 向きの 線の 先に つくので、
+          // たての 辺の 数が 横の 辺の 数に、横の 辺の 数が たての 辺の 数に 見えない（子どもの 報告 2026-12-03「たてか よこか 分からない」）
+          if (f.cand && f.cand.end) {
+            const b = f.box;
+            if (f.horiz) {
+              const left = cx < (x1 + x2) / 2, from = left ? x1 : x2;
+              const to = y1 >= b.y1 - 1 && y1 <= b.y2 + 1 ? (left ? b.x2 - 2 : b.x1 + 2) : cx;
+              if (Math.abs(to - from) > 2) svg('line', { x1: from, y1: y1, x2: to, y2: y1, stroke: color, 'stroke-width': 2, class: 'board-lead' }, g);
+            } else {
+              const up = cy < (y1 + y2) / 2, from = up ? y1 : y2;
+              const to = x1 > b.x1 + 2 && x1 < b.x2 - 2 ? (up ? b.y2 - 2 : b.y1 + 2) : cy;
+              if (Math.abs(to - from) > 2) svg('line', { x1: x1, y1: from, x2: x1, y2: to, stroke: color, 'stroke-width': 2, class: 'board-lead' }, g);
+            }
+          }
         }
         if (f.opt.lit) {
           const w = f.tw + 6;
@@ -9312,7 +9341,12 @@ window.MT = window.MT || {}; window.MT.ASSETS = { ending: "data:image/webp;base6
         if (j.line > 0) flags.push('線の上');
         if (j.inside > 0.34 && !spec.pieceEdges) flags.push('図の中');   // 正方形パズルは 中の 区切りの 数が 図の 中に 入る
         if (!f.bracket && j.near) flags.push('ほかの辺に近い');
-        audit.push({ text: f.text, bracket: !!f.bracket, flags: flags, end: !!(f.cand && f.cand.end), horiz: f.horiz });
+        if (!f.bracket && j.face < 18 && !f.opt.help && !f.opt.lit) flags.push('ほかの辺の真上');   // 解説の 赤い 線・助けの 線で しめす 辺は のぞく
+        // 点検用: 数の まん中から 自分の 辺と いちばん 近い ほかの 辺までの きょり（ほぼ 同じなら どの 辺の 数か まぎれる）
+        const ptSeg = function (s) { const dx = Math.max(s.x1 - cx, cx - s.x2, 0), dy = Math.max(s.y1 - cy, cy - s.y2, 0); return Math.sqrt(dx * dx + dy * dy); };
+        let dOthC = Infinity, othH = null;
+        f.others.forEach(function (s) { const d = ptSeg(s); if (d < dOthC) { dOthC = d; othH = s.h; } });
+        audit.push({ text: f.text, bracket: !!f.bracket, flags: flags, end: !!(f.cand && f.cand.end), horiz: f.horiz, dOwnC: Math.round(ptSeg(f.own)), dOthC: Math.round(dOthC), othH: othH, dO: Math.round(j.dOwn), dX: Math.round(j.dOther), box: [Math.round(f.box.x1), Math.round(f.box.y1), Math.round(f.box.x2), Math.round(f.box.y2)] });
       });
       free.forEach(function (f) { occupied.push(f.box); });
     }
