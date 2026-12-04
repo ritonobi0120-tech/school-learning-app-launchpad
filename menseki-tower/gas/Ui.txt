@@ -3368,7 +3368,10 @@
   //  ・地下の 問題には「大きく」の ボタンも（本人 2026-12-04「地下の方まで行ったら図形が小さいから、拡大できるようにしたい」）。
   //    おすと 板が 画面いっぱいに 広がり、図も 数も その 大きさで 描きなおす。もう一度 おすと もどる。線・タイル・ペンは そのまま 使える
   //    書きこみは ふつうの 板と 大きい 板で 別に もつ（図の 置き場所が かわるので、同じ 書きこみを のせると ずれる）
-  const MEMO_INK = '#1971c2';
+  //  ・ペンの 色は 黄緑に こい ふち（本人 2026-12-04「青色は見にくい。黄緑とか」。青は 図の 色と かぶって 見えなかった。
+  //    黄緑だけだと クリーム色の 板で うすいので、こい ふちで 板の 上でも 図の 上でも 見えるように）
+  const MEMO_INK = '#9ad83a';
+  const MEMO_EDGE = '#2b2a3a';
   function memoPad(wrap, qs, ctx, opt) {
     const zoomable = !!(opt && opt.zoom);
     const mk = zoomable && qs.zoom ? 'memoZ' : 'memo';
@@ -3380,10 +3383,11 @@
     let g = null, cssW = 0, cssH = 0, dpr = 1, cur = null;
     function line(pts, i0) {
       if (pts.length < 2) return;
-      [['#f6efd9', 7], [MEMO_INK, 3.5]].forEach(function (pen) {
+      // 書いている とちゅうは 足した ぶんだけ 描く。黄緑は ふちより 4点 前から 描きなおして、つぎ目に ふちの 色を のこさない
+      [[MEMO_EDGE, 8, 2], [MEMO_INK, 4.5, 8]].forEach(function (pen) {
         g.strokeStyle = pen[0]; g.lineWidth = pen[1] * dpr;
         g.beginPath();
-        const s = Math.max(0, i0 - 2);
+        const s = Math.max(0, i0 - pen[2]);
         g.moveTo(pts[s] * cv.width, pts[s + 1] * cv.height);
         if (pts.length === 2) g.lineTo(pts[0] * cv.width + 0.1, pts[1] * cv.height);
         for (let i = s + 2; i < pts.length; i += 2) g.lineTo(pts[i] * cv.width, pts[i + 1] * cv.height);
