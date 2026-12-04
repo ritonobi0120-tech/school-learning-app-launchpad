@@ -880,10 +880,33 @@
 /* 面積の塔: 問題の板（方眼＋図形）
  * 板の実寸から 1マスの大きさを決め、方眼・図形・寸法・補助線を ひとつの SVG 座標にのせる（ずれない）。
  * - マスにタイルを おく（tiles）
- * - 指でなぞって 補助線を引く（直角に曲がる線も。図形の外にも のばせる）
+ * - 指でなぞって 補助線を引く（定規で 引いたような たてか よこの まっすぐな 線。図形の外にも のばせる）
  */
 (function (root) {
   'use strict';
+
+  // 定規で 引いたような まっすぐな 線（本人 2026-12-04「四角形を 切り分ける 線を、定規で 引いたように まっすぐ」）
+  //  ・1回 なぞると 線は 1本だけ。おいた 点から、たてか よこに まっすぐ のびる（とちゅうで まがらない）
+  //  ・たて・よこは、おいた 点から 指が 動いた 全体の むきで きめる。ほかの むきに はっきり（0.75マス、ゆびで 14px）
+  //    大きく なるまで かえない。指を おいた 点の 近く（半マス 以内）に もどすと、むきは きめなおし
+  //  ・指の ゆれは 線に 出ない。線の 先は、指の 位置を その むきに うつした いちばん 近い 目もり
+  //  st = { start: {x,y}（目もりの 点）, axis: null|'h'|'v', end }、p = { fx, fy }（指の 位置。マスの 目もりの 小数）
+  function rulerMove(st, p, cell) {
+    const a = st.start;
+    const ax = Math.abs(p.fx - a.x), ay = Math.abs(p.fy - a.y);
+    if (Math.max(ax, ay) < 0.5) { st.axis = null; st.end = a; return st; }
+    const hold = Math.max(0.75, 14 / Math.max(1, cell || 1));
+    if (!st.axis) st.axis = ax >= ay ? 'h' : 'v';
+    else if (st.axis === 'h' && ay > ax + hold) st.axis = 'v';
+    else if (st.axis === 'v' && ax > ay + hold) st.axis = 'h';
+    const near = function (v) { return Math.round(v) + 0; };   // -0 を 0 に
+    st.end = st.axis === 'h' ? { x: near(p.fx), y: a.y } : { x: a.x, y: near(p.fy) };
+    return st;
+  }
+  function rulerPath(st) {
+    const a = st.start, z = st.end;
+    return z && (z.x !== a.x || z.y !== a.y) ? [a, z] : [a];
+  }
   const NS = 'http://www.w3.org/2000/svg';
   const INK = '#2b2a3a';
   const PAPER = '#f6efd9';
@@ -1979,32 +2002,6 @@
       const fy = e.y2 - (ev.clientY - r.top - pl.top) / geo.cell;
       return { fx: Math.max(Math.ceil(e.x1), Math.min(Math.floor(e.x2), fx)), fy: Math.max(Math.ceil(e.y1), Math.min(Math.floor(e.y2), fy)) };
     }
-    // なぞった 線を まっすぐに する（本人 2026-12-03「直線を 引きにくい。1マス ずれて その あとが 残る」）
-    //  ・動き出した 向き（たて・よこ）に そろえ、その 線の 上から はなれない。指の ゆれで 1マス となりの 線に ずれない
-    //  ・むきを かえるのは、指が その 線から はっきり（0.75マス、ゆびで 14px 以上）はなれた とき。そこが 角に なる（四角を 1回で なぞれる）
-    function strokeMove(st, p) {
-      const turn = Math.max(0.75, 14 / Math.max(1, geo.cell));
-      const anchor = st.corners[st.corners.length - 1];
-      if (!st.axis) {
-        const dx = p.fx - anchor.x, dy = p.fy - anchor.y;
-        if (Math.max(Math.abs(dx), Math.abs(dy)) < 0.5) { st.end = anchor; return; }
-        st.axis = Math.abs(dx) >= Math.abs(dy) ? 'h' : 'v';
-      }
-      const endOn = function (a, axis) { return axis === 'h' ? { x: Math.round(p.fx), y: a.y } : { x: a.x, y: Math.round(p.fy) }; };
-      let end = endOn(anchor, st.axis);
-      const perp = st.axis === 'h' ? p.fy - anchor.y : p.fx - anchor.x;
-      if (Math.abs(perp) > turn) {
-        // 角: いまの 線の 先を 角に して、むきを かえる（まだ 長さが 0 なら 角は 作らず むきだけ かえる）
-        if (end.x !== anchor.x || end.y !== anchor.y) st.corners.push(end);
-        st.axis = st.axis === 'h' ? 'v' : 'h';
-        end = endOn(st.corners[st.corners.length - 1], st.axis);
-      }
-      st.end = end;
-    }
-    function strokePath(st) {
-      const last = st.corners[st.corners.length - 1];
-      return st.end && (st.end.x !== last.x || st.end.y !== last.y) ? st.corners.concat([st.end]) : st.corners.slice();
-    }
     function routeEdges(a, b) {
       const out = [], mid = { x: b.x, y: a.y };
       const run = function (p, q) {
@@ -2067,7 +2064,7 @@
       root_.onpointerdown = function (ev) {
         const v = vertexAt(ev);
         if (!v) return;
-        drag = { path: [v], stroke: { corners: [v], axis: null, end: v } };
+        drag = { path: [v], stroke: { start: v, axis: null, end: v } };
         try { root_.setPointerCapture(ev.pointerId); } catch (e) { /* ignore */ }
         redrawLinesOnly();
       };
@@ -2076,8 +2073,8 @@
         const p = gridAt(ev);
         if (!p) return;
         const before = JSON.stringify(drag.path);
-        strokeMove(drag.stroke, p);
-        drag.path = strokePath(drag.stroke);
+        rulerMove(drag.stroke, p, geo.cell);
+        drag.path = rulerPath(drag.stroke);
         if (JSON.stringify(drag.path) !== before) redrawLinesOnly();
       };
       root_.onpointerup = root_.onpointercancel = function () {
@@ -2134,7 +2131,7 @@
   }
 
   root.MT = root.MT || {};
-  root.MT.Board = { create: create, placedCells: placedCells, GUIDE_FILLS: GUIDE_FILLS, FREE_FILLS: FREE_FILLS };
+  root.MT.Board = { create: create, placedCells: placedCells, GUIDE_FILLS: GUIDE_FILLS, FREE_FILLS: FREE_FILLS, rulerMove: rulerMove, rulerPath: rulerPath };
 })(typeof globalThis !== 'undefined' ? globalThis : this);
 
 
