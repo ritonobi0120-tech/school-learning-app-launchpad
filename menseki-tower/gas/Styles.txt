@@ -131,6 +131,12 @@ ruby rt { font-size: max(0.5em, 9px); letter-spacing: 0; }
 .memo-btn.on { background: #1971c2; color: #fbf9f2; }
 .memo-btn.off { opacity: 0.45; cursor: default; }
 .memo-btn:active { transform: translate(2px, 2px); box-shadow: 1px 1px 0 #1e1d2a; }
+/* 図を 大きく する（地下の 問題。2026-12-04）: 板を 画面いっぱいに 広げる。図と 数は 板の 大きさから 描きなおされる */
+.board-wrap.zoomed { position: fixed; inset: 8px; z-index: 40; flex: none; box-shadow: 0 0 0 100vmax rgba(8, 9, 18, 0.62); }
+/* 「大きく」「もどす」の 3文字が 入るように、地下の 板だけ 道具ばこを 少し 広げる（図と 数は reserveBox で よける） */
+.memo-tools.wide { width: auto; min-width: calc(var(--memo-w) - 12px); }
+.memo-tools.wide .memo-btn { padding: 4px 5px; }
+.memo-btn.zoom > span:last-child { font-size: 0.86em; white-space: nowrap; }
 .board-text { font-family: 'DotGothic16', 'BIZ UDGothic', sans-serif; paint-order: stroke; stroke: #f6efd9; stroke-width: 6px; stroke-linejoin: round; shape-rendering: auto; }
 .board-tag .board-text, .board-hidden .board-text { stroke: none; }
 .board-lines .cut-line { animation: cutin 0.25s steps(3); }

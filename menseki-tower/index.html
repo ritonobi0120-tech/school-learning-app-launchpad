@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>面積の塔</title>
-  <!-- build 20261204-60618 / PUBLIC_LOCAL_ONLY -->
+  <!-- build 20261204-61626 / PUBLIC_LOCAL_ONLY -->
   <link rel="preconnect" href="https://fonts.googleapis.com">
     <link href="https://fonts.googleapis.com/css2?family=DotGothic16&display=swap" rel="stylesheet">
   <style>
@@ -140,6 +140,12 @@ ruby rt { font-size: max(0.5em, 9px); letter-spacing: 0; }
 .memo-btn.on { background: #1971c2; color: #fbf9f2; }
 .memo-btn.off { opacity: 0.45; cursor: default; }
 .memo-btn:active { transform: translate(2px, 2px); box-shadow: 1px 1px 0 #1e1d2a; }
+/* 図を 大きく する（地下の 問題。2026-12-04）: 板を 画面いっぱいに 広げる。図と 数は 板の 大きさから 描きなおされる */
+.board-wrap.zoomed { position: fixed; inset: 8px; z-index: 40; flex: none; box-shadow: 0 0 0 100vmax rgba(8, 9, 18, 0.62); }
+/* 「大きく」「もどす」の 3文字が 入るように、地下の 板だけ 道具ばこを 少し 広げる（図と 数は reserveBox で よける） */
+.memo-tools.wide { width: auto; min-width: calc(var(--memo-w) - 12px); }
+.memo-tools.wide .memo-btn { padding: 4px 5px; }
+.memo-btn.zoom > span:last-child { font-size: 0.86em; white-space: nowrap; }
 .board-text { font-family: 'DotGothic16', 'BIZ UDGothic', sans-serif; paint-order: stroke; stroke: #f6efd9; stroke-width: 6px; stroke-linejoin: round; shape-rendering: auto; }
 .board-tag .board-text, .board-hidden .board-text { stroke: none; }
 .board-lines .cut-line { animation: cutin 0.25s steps(3); }
@@ -8753,6 +8759,12 @@ window.MT = window.MT || {}; window.MT.ASSETS = { ending: "data:image/webp;base6
     }
 
     function labelFont(cell, bh) {
+      // 「大きく」で 広げた 板（地下。2026-12-04）は 数の 字も 大きく。マスが 小さい 図（m の 広い 土地）でも 字は 小さく しない
+      if (model.zoom) {
+        const H = root.innerHeight || 700;
+        const lo = Math.max(20, Math.min(28, H * 0.036));
+        return Math.max(lo, Math.min(H * 0.044, cell * 0.92));
+      }
       const vhMax = Math.max(14, Math.min(36, (root.innerHeight || 700) * 0.034));
       const byCell = cell * 0.92;
       return Math.max(15, Math.min(vhMax, Math.max(byCell, 15)));
@@ -10903,9 +10915,14 @@ window.MT = window.MT || {}; window.MT.ASSETS = { ending: "data:image/webp;base6
   // ---- 図に 書きこむ ペン（本人の 案 2026-12-03「メモ機能あってもいいね、書き込めるモード」→「図に書きこむペン」）----
   //  ・板の 右はしに「ペン」の ボタン。おすと 板に 指・マウスで 書ける。もう一度 おすと やめて、タイル・線を 引く 操作に もどる
   //  ・書いた ものは この 問題の 間だけ（qs に もつ）。次の 問題に 進むと 消える。保存しない・どこにも 送らない
+  //  ・地下の 問題には「大きく」の ボタンも（本人 2026-12-04「地下の方まで行ったら図形が小さいから、拡大できるようにしたい」）。
+  //    おすと 板が 画面いっぱいに 広がり、図も 数も その 大きさで 描きなおす。もう一度 おすと もどる。線・タイル・ペンは そのまま 使える
+  //    書きこみは ふつうの 板と 大きい 板で 別に もつ（図の 置き場所が かわるので、同じ 書きこみを のせると ずれる）
   const MEMO_INK = '#1971c2';
-  function memoPad(wrap, qs, ctx) {
-    if (!qs.memo) qs.memo = [];
+  function memoPad(wrap, qs, ctx, opt) {
+    const zoomable = !!(opt && opt.zoom);
+    const mk = zoomable && qs.zoom ? 'memoZ' : 'memo';
+    if (!qs[mk]) qs[mk] = [];
     wrap.classList.add('memo-ready');
     if (qs.pen) wrap.classList.add('memo-on');
     const cv = h('canvas', { class: 'memo-canvas' + (qs.pen ? ' on' : '') });
@@ -10926,7 +10943,7 @@ window.MT = window.MT || {}; window.MT.ASSETS = { ending: "data:image/webp;base6
     function redraw() {
       if (!g) return;
       g.clearRect(0, 0, cv.width, cv.height);
-      qs.memo.forEach(function (st) { line(st, 0); });
+      qs[mk].forEach(function (st) { line(st, 0); });
     }
     function fit() {
       const r = cv.getBoundingClientRect();
@@ -10949,7 +10966,7 @@ window.MT = window.MT || {}; window.MT.ASSETS = { ending: "data:image/webp;base6
       fit();
       try { cv.setPointerCapture(e.pointerId); } catch (err) { /* ignore */ }
       cur = at(e);
-      qs.memo.push(cur);
+      qs[mk].push(cur);
       line(cur, 0);
     });
     cv.addEventListener('pointermove', function (e) {
@@ -10964,7 +10981,7 @@ window.MT = window.MT || {}; window.MT.ASSETS = { ending: "data:image/webp;base6
       if (!cur) return;
       cur = null;
       redraw();   // 書いている 間の つぎ目を きれいに 描きなおす
-      if (clearBtn) clearBtn.classList.toggle('off', !qs.memo.length);
+      if (clearBtn) clearBtn.classList.toggle('off', !qs[mk].length);
     }
     cv.addEventListener('pointerup', end);
     cv.addEventListener('pointercancel', end);
@@ -10973,8 +10990,14 @@ window.MT = window.MT || {}; window.MT.ASSETS = { ending: "data:image/webp;base6
     ic.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 19l1.2-4.6L16.5 4.1l3.4 3.4L9.6 17.8z" fill="#ffd37c" stroke="#2b2a3a" stroke-width="2" stroke-linejoin="round"/><path d="M5 19l1.2-4.6 3.4 3.4z" fill="#2b2a3a"/></svg>';
     const penBtn = h('button', { class: 'memo-btn pen' + (qs.pen ? ' on' : ''), type: 'button', 'aria-pressed': qs.pen ? 'true' : 'false', onclick: function () { qs.pen = !qs.pen; ctx.render(); } }, [ic, h('span', { plain: 'ペン' })]);
     // 「消す」は いつも 出して おく（ペンを おすたびに 道具ばこの 高さが かわると、図の 場所が うごく）
-    const clearBtn = h('button', { class: 'memo-btn clear' + (qs.memo.length ? '' : ' off'), type: 'button', onclick: function () { if (!qs.memo.length) return; qs.memo = []; redraw(); clearBtn.classList.add('off'); } }, [UI.tx('消す')]);
-    wrap.appendChild(h('div', { class: 'memo-tools' }, [penBtn, clearBtn]));
+    const clearBtn = h('button', { class: 'memo-btn clear' + (qs[mk].length ? '' : ' off'), type: 'button', onclick: function () { if (!qs[mk].length) return; qs[mk] = []; redraw(); clearBtn.classList.add('off'); } }, [UI.tx('消す')]);
+    const tools = [penBtn, clearBtn];
+    if (zoomable) {
+      const zic = h('span', { class: 'memo-ic' });
+      zic.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10" cy="10" r="6.6" fill="#fbf9f2" stroke="#2b2a3a" stroke-width="2.4"/><path d="M15 15l5.6 5.6" stroke="#2b2a3a" stroke-width="3.2" stroke-linecap="round"/><path d="M7 10h6' + (qs.zoom ? '' : 'M10 7v6') + '" stroke="#2b2a3a" stroke-width="2.2" stroke-linecap="round"/></svg>';
+      tools.push(h('button', { class: 'memo-btn zoom' + (qs.zoom ? ' on' : ''), type: 'button', 'aria-pressed': qs.zoom ? 'true' : 'false', onclick: function () { qs.zoom = !qs.zoom; ctx.render(); } }, [zic, h('span', { plain: qs.zoom ? 'もどす' : '大きく' })]));
+    }
+    wrap.appendChild(h('div', { class: 'memo-tools' + (zoomable ? ' wide' : '') }, tools));
   }
 
   function newState(key, q) {
@@ -11110,9 +11133,10 @@ window.MT = window.MT || {}; window.MT.ASSETS = { ending: "data:image/webp;base6
     const pc = peerCard(q, dark);
     if (pc) left.appendChild(pc);
 
-    const wrap = h('div', { class: 'board-wrap' + (dark ? ' dark' : '') + (hold ? (hold.correct ? ' ok' : ' ng') : '') });
-    left.appendChild(wrap);
     const fm = figuresModel(q);
+    const zoomable = dark && !!fm;   // 地下の 図の ある 問題だけ「大きく」
+    const wrap = h('div', { class: 'board-wrap' + (dark ? ' dark' : '') + (zoomable && qs.zoom ? ' zoomed' : '') + (hold ? (hold.correct ? ' ok' : ' ng') : '') });
+    left.appendChild(wrap);
     let model = null;
     if (fm) {
       model = Object.assign({ showHidden: true, partColors: MT.Board.FREE_FILLS }, fm);
@@ -11131,13 +11155,14 @@ window.MT = window.MT || {}; window.MT.ASSETS = { ending: "data:image/webp;base6
         }
         if (drawable) model.onCut = onCut;
       }
+      if (zoomable && qs.zoom) model.zoom = true;   // 広げた 板は 数の 字も 大きく（board.js の labelFont）
       // 右上の ペンの 道具ばこの 場所（図と 数を そこに かけない）
       model.reserveBox = function () { const t = wrap.querySelector('.memo-tools'); return t ? { w: wrap.clientWidth - t.offsetLeft + 4, h: t.offsetTop + t.offsetHeight + 4 } : null; };
     }
     // 図のない問題は 板に 問題文を大きく書く（答えたあとは はんこと重ならないよう 消す）
     const board = mountBoard(wrap, model, hold ? '' : (q.boardNote || q.prompt), dark);
     if (qs.hissan) wrap.appendChild(hissanOverlay(qs.hissan));
-    memoPad(wrap, qs, ctx);
+    memoPad(wrap, qs, ctx, { zoom: zoomable });
     if (hold) {
       UI.stamp(hold.correct, dark).forEach(function (n) { wrap.appendChild(n); });
       const title = hold.correct ? (dungeonMain ? '通った！' : 'せいかい！') : 'ちがう…';
