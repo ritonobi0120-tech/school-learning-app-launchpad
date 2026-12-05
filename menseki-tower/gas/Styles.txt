@@ -131,8 +131,15 @@ ruby rt { font-size: max(0.5em, 9px); letter-spacing: 0; }
 .memo-btn.on { background: #1971c2; color: #fbf9f2; }
 .memo-btn.off { opacity: 0.45; cursor: default; }
 .memo-btn:active { transform: translate(2px, 2px); box-shadow: 1px 1px 0 #1e1d2a; }
-/* 図を 大きく する（地下の 問題。2026-12-04）: 板を 画面いっぱいに 広げる。図と 数は 板の 大きさから 描きなおされる */
-.board-wrap.zoomed { position: fixed; inset: 8px; z-index: 40; flex: none; box-shadow: 0 0 0 100vmax rgba(8, 9, 18, 0.62); }
+/* 図を 大きく する（地下の 問題。2026-12-04、12-05 に 左の 板の 中だけに）: 2倍の 台に ふつうの 板を 2倍で のせ、指で うごかす */
+.board-pan { position: absolute; inset: 0; overflow: auto; scrollbar-width: none; touch-action: none; cursor: grab; }
+.board-pan::-webkit-scrollbar { display: none; }
+.board-pan.grabbing { cursor: grabbing; }
+.board-stage { position: relative; width: 200%; height: 200%; }
+.board-stage > .board { right: auto; bottom: auto; width: 50%; height: 50%; transform: scale(2); transform-origin: 0 0; }
+.pan-bar { position: absolute; z-index: 2; background: rgba(43, 42, 58, 0.5); border-radius: 3px; pointer-events: none; }
+.pan-bar.x { bottom: 3px; height: 7px; }
+.pan-bar.y { right: 3px; width: 7px; }
 /* 「大きく」「もどす」の 3文字が 入るように、地下の 板だけ 道具ばこを 少し 広げる（図と 数は reserveBox で よける） */
 .memo-tools.wide { width: auto; min-width: calc(var(--memo-w) - 12px); }
 .memo-tools.wide .memo-btn { padding: 4px 5px; }

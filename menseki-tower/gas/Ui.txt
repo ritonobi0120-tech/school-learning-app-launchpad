@@ -1209,12 +1209,7 @@
     }
 
     function labelFont(cell, bh) {
-      // 「大きく」で 広げた 板（地下。2026-12-04）は 数の 字も 大きく。マスが 小さい 図（m の 広い 土地）でも 字は 小さく しない
-      if (model.zoom) {
-        const H = root.innerHeight || 700;
-        const lo = Math.max(20, Math.min(28, H * 0.036));
-        return Math.max(lo, Math.min(H * 0.044, cell * 0.92));
-      }
+      // 「大きく」（地下）は この 板を そのまま 2倍に して 見せるので、字も 2倍に なる（screen-question.js の panBoard）
       const vhMax = Math.max(14, Math.min(36, (root.innerHeight || 700) * 0.034));
       const byCell = cell * 0.92;
       return Math.max(15, Math.min(vhMax, Math.max(byCell, 15)));
@@ -2133,7 +2128,17 @@
 
     function destroy() { if (ro) ro.disconnect(); }
 
-    return { set: set, draw: draw, destroy: destroy, geometry: function () { return geo; } };
+    // labelBoxes: 板に 書いた 字（辺の 数など）の 場所（[x1, y1, x2, y2]。「大きく」で はじめに 数が 見える 場所を えらぶのに 使う）
+    function labelBoxes() {
+      const out = [];
+      root_.querySelectorAll('text').forEach(function (t) {
+        let b;
+        try { b = t.getBBox(); } catch (e) { return; }
+        if (b.width > 0) out.push([b.x, b.y, b.x + b.width, b.y + b.height]);
+      });
+      return out;
+    }
+    return { set: set, draw: draw, destroy: destroy, geometry: function () { return geo; }, labelBoxes: labelBoxes };
   }
 
   root.MT = root.MT || {};
@@ -3366,20 +3371,23 @@
   //  ・板の 右はしに「ペン」の ボタン。おすと 板に 指・マウスで 書ける。もう一度 おすと やめて、タイル・線を 引く 操作に もどる
   //  ・書いた ものは この 問題の 間だけ（qs に もつ）。次の 問題に 進むと 消える。保存しない・どこにも 送らない
   //  ・地下の 問題には「大きく」の ボタンも（本人 2026-12-04「地下の方まで行ったら図形が小さいから、拡大できるようにしたい」）。
-  //    おすと 板が 画面いっぱいに 広がり、図も 数も その 大きさで 描きなおす。もう一度 おすと もどる。線・タイル・ペンは そのまま 使える
-  //    書きこみは ふつうの 板と 大きい 板で 別に もつ（図の 置き場所が かわるので、同じ 書きこみを のせると ずれる）
+  //    おすと 左の 板の 中で 図が 2倍に なり、指（マウス）で 上下左右に うごかして 見られる。右の 答えの 場所は そのまま
+  //    （本人 2026-12-05「全画面にするということではなく、左だけでいいから拡大して自分で左右にも動かして見られるように。
+  //    見たいのは辺の長さの数字の部分であることが多い」。前は 板が 画面いっぱいに 広がり、答えを 打つ 場所が かくれた）
+  //    大きく している 間の 指は「うごかす」。線を 引くのは「もどす」で もとの 大きさに してから（うごかす つもりで 線が 入らないように）。
+  //    ペンを おせば 大きい まま 書ける。図は ふつうの 板を そのまま 2倍に するので、書きこみは どちらの 大きさでも 同じ 場所に のこる
   //  ・ペンの 色は 黄緑に こい ふち（本人 2026-12-04「青色は見にくい。黄緑とか」。青は 図の 色と かぶって 見えなかった。
   //    黄緑だけだと クリーム色の 板で うすいので、こい ふちで 板の 上でも 図の 上でも 見えるように）
   const MEMO_INK = '#9ad83a';
   const MEMO_EDGE = '#2b2a3a';
   function memoPad(wrap, qs, ctx, opt) {
     const zoomable = !!(opt && opt.zoom);
-    const mk = zoomable && qs.zoom ? 'memoZ' : 'memo';
+    const mk = 'memo';
     if (!qs[mk]) qs[mk] = [];
     wrap.classList.add('memo-ready');
     if (qs.pen) wrap.classList.add('memo-on');
     const cv = h('canvas', { class: 'memo-canvas' + (qs.pen ? ' on' : '') });
-    wrap.appendChild(cv);
+    ((opt && opt.layer) || wrap).appendChild(cv);   // 大きく して いる ときは 2倍の 図と いっしょに うごく 台に のせる
     let g = null, cssW = 0, cssH = 0, dpr = 1, cur = null;
     function line(pts, i0) {
       if (pts.length < 2) return;
@@ -3452,6 +3460,79 @@
       tools.push(h('button', { class: 'memo-btn zoom' + (qs.zoom ? ' on' : ''), type: 'button', 'aria-pressed': qs.zoom ? 'true' : 'false', onclick: function () { qs.zoom = !qs.zoom; ctx.render(); } }, [zic, h('span', { plain: qs.zoom ? 'もどす' : '大きく' })]));
     }
     wrap.appendChild(h('div', { class: 'memo-tools' + (zoomable ? ' wide' : '') }, tools));
+  }
+
+  // 「大きく」の 板を 指（マウス）で うごかす。ペンを おして いる ときは ペンが 先。
+  // 右と 下の 細い 棒は、図の どの あたりを 見て いるかの しるし（さわれない）。2倍は styles.css の .board-stage
+  function panBoard(wrap, pan, qs, board) {
+    const barX = h('div', { class: 'pan-bar x' }), barY = h('div', { class: 'pan-bar y' });
+    wrap.appendChild(barX); wrap.appendChild(barY);
+    function room() { return { x: pan.scrollWidth - pan.clientWidth, y: pan.scrollHeight - pan.clientHeight }; }
+    function bars() {
+      const W = pan.scrollWidth, H = pan.scrollHeight;
+      if (!W || !H) return;
+      // たての 棒は 右上の 道具ばこの 下から（道具ばこに かくれないように）
+      const t = wrap.querySelector('.memo-tools');
+      const y0 = t ? t.offsetTop + t.offsetHeight + 6 : 4;
+      const tw = pan.clientWidth - 14, th = pan.clientHeight - y0 - 14;
+      barX.style.left = (4 + pan.scrollLeft / W * tw) + 'px'; barX.style.width = (pan.clientWidth / W * tw) + 'px';
+      barY.style.top = (y0 + pan.scrollTop / H * th) + 'px'; barY.style.height = (pan.clientHeight / H * th) + 'px';
+    }
+    // 見て いる 場所は この 問題の 間 おぼえて おく（ペンを おすなど 画面を 作りなおしても 同じ 場所）
+    function save() {
+      const r = room();
+      if (r.x <= 0 || r.y <= 0) return;
+      qs.pan = { x: pan.scrollLeft / r.x, y: pan.scrollTop / r.y };
+      bars();
+    }
+    // はじめは 辺の 数が いちばん 多く 見える 場所（見たいのは 数。まん中だと 図の 中しか 見えない ことが ある）。同じなら まん中に 近い 方
+    function firstView(r) {
+      const boxes = board && board.labelBoxes ? board.labelBoxes() : [];
+      const vw = pan.clientWidth, vh = pan.clientHeight;
+      const t = wrap.querySelector('.memo-tools');
+      const tw = t ? vw - t.offsetLeft + 4 : 0, tb = t ? t.offsetTop + t.offsetHeight + 4 : 0;
+      let best = { x: 0.5, y: 0.5, n: -1, d: 0 };
+      for (let i = 0; i <= 12; i += 1) for (let j = 0; j <= 12; j += 1) {
+        const sx = r.x * i / 12, sy = r.y * j / 12;
+        let n = 0;
+        boxes.forEach(function (b) {
+          const x1 = b[0] * 2 - sx, y1 = b[1] * 2 - sy, x2 = b[2] * 2 - sx, y2 = b[3] * 2 - sy;
+          if (x1 < 6 || y1 < 6 || x2 > vw - 14 || y2 > vh - 14) return;
+          if (x2 > vw - tw && y1 < tb) return;   // 右上の 道具ばこの 下に かくれる
+          n += 1;
+        });
+        const d = Math.abs(i - 6) + Math.abs(j - 6);
+        if (n > best.n || (n === best.n && d < best.d)) best = { x: i / 12, y: j / 12, n: n, d: d };
+      }
+      return best;
+    }
+    function restore() {
+      const r = room();
+      if (r.x <= 0 || r.y <= 0) return;
+      const p = qs.pan || firstView(r);
+      pan.scrollLeft = Math.round(p.x * r.x); pan.scrollTop = Math.round(p.y * r.y);
+      bars();
+    }
+    UI.onMounted(restore);
+    requestAnimationFrame(restore);
+    let d = null;
+    pan.addEventListener('pointerdown', function (e) {
+      if (qs.pen || d || (e.button != null && e.button > 0)) return;
+      d = { id: e.pointerId, x: e.clientX, y: e.clientY, l: pan.scrollLeft, t: pan.scrollTop };
+      try { pan.setPointerCapture(e.pointerId); } catch (err) { /* ignore */ }
+      pan.classList.add('grabbing');
+      e.preventDefault();
+    });
+    pan.addEventListener('pointermove', function (e) {
+      if (!d || e.pointerId !== d.id) return;
+      pan.scrollLeft = d.l - (e.clientX - d.x);
+      pan.scrollTop = d.t - (e.clientY - d.y);
+    });
+    function stop(e) { if (d && (!e || e.pointerId === d.id)) { d = null; pan.classList.remove('grabbing'); } }
+    pan.addEventListener('pointerup', stop);
+    pan.addEventListener('pointercancel', stop);
+    pan.addEventListener('lostpointercapture', stop);
+    pan.addEventListener('scroll', save, { passive: true });   // マウスの ホイール・タッチパッドでも うごく
   }
 
   function newState(key, q) {
@@ -3589,8 +3670,13 @@
 
     const fm = figuresModel(q);
     const zoomable = dark && !!fm;   // 地下の 図の ある 問題だけ「大きく」
-    const wrap = h('div', { class: 'board-wrap' + (dark ? ' dark' : '') + (zoomable && qs.zoom ? ' zoomed' : '') + (hold ? (hold.correct ? ' ok' : ' ng') : '') });
+    const zoomOn = zoomable && !!qs.zoom;
+    const wrap = h('div', { class: 'board-wrap' + (dark ? ' dark' : '') + (zoomOn ? ' zoomed' : '') + (hold ? (hold.correct ? ' ok' : ' ng') : '') });
     left.appendChild(wrap);
+    // 大きく: 板の 中に 2倍の 台を おき、ふつうの 板を そのまま 2倍に して のせる（図の ならびは ふつうの ときと 同じ）
+    const stage = zoomOn ? h('div', { class: 'board-stage' }) : null;
+    const pan = zoomOn ? h('div', { class: 'board-pan' }, [stage]) : null;
+    if (pan) wrap.appendChild(pan);
     let model = null;
     if (fm) {
       model = Object.assign({ showHidden: true, partColors: MT.Board.FREE_FILLS }, fm);
@@ -3609,14 +3695,15 @@
         }
         if (drawable) model.onCut = onCut;
       }
-      if (zoomable && qs.zoom) model.zoom = true;   // 広げた 板は 数の 字も 大きく（board.js の labelFont）
+      if (zoomOn) { model.onCut = null; model.onTile = null; }   // 大きく して いる 間の 指は「うごかす」だけ
       // 右上の ペンの 道具ばこの 場所（図と 数を そこに かけない）
       model.reserveBox = function () { const t = wrap.querySelector('.memo-tools'); return t ? { w: wrap.clientWidth - t.offsetLeft + 4, h: t.offsetTop + t.offsetHeight + 4 } : null; };
     }
     // 図のない問題は 板に 問題文を大きく書く（答えたあとは はんこと重ならないよう 消す）
-    const board = mountBoard(wrap, model, hold ? '' : (q.boardNote || q.prompt), dark);
+    const board = mountBoard(stage || wrap, model, hold ? '' : (q.boardNote || q.prompt), dark);
     if (qs.hissan) wrap.appendChild(hissanOverlay(qs.hissan));
-    memoPad(wrap, qs, ctx, { zoom: zoomable });
+    memoPad(wrap, qs, ctx, { zoom: zoomable, layer: stage });
+    if (pan) panBoard(wrap, pan, qs, board);
     if (hold) {
       UI.stamp(hold.correct, dark).forEach(function (n) { wrap.appendChild(n); });
       const title = hold.correct ? (dungeonMain ? '通った！' : 'せいかい！') : 'ちがう…';
