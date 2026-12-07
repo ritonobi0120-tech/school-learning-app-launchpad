@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>分数の木</title>
-<!-- build 202612070951 / 保存は localStorage のみ・外への送信なし -->
+<!-- build 202612071009 / 保存は localStorage のみ・外への送信なし -->
 <style>
 /* まめの木：見た目のすべて。画面は 1280×720 の板（#stage）を窓に合わせて拡大・縮小する */
 :root {
@@ -2969,14 +2969,14 @@ window.MK = window.MK || {}; window.MK.ASSET_SIZES = {"bg1":[1024,1536],"bg2":[1
       const b = e.target.closest('.box');
       if (!b || P.locked) return;
       const i = P.order.indexOf(b.dataset.b);
-      if (i >= 0) { P.focus = i; P.fresh = true; paint(); }   // 欄を おしたら、次の数は 入れ直し
+      if (i >= 0) { P.focus = i; P.fresh = true; P.justAdv = false; paint(); }   // 欄を おしたら、次の数は 入れ直し
     });
     nextBtn.addEventListener('click', () => { const f = P.onNext; P.onNext = null; nextWrap.hidden = true; pad.hidden = false; if (f) f(); });
 
     // ---- 問題を出す ----
     function show(p, o) {
       o = o || {};
-      P.p = p; P.vals = {}; P.focus = 0; P.locked = false; P.fresh = false; P.phase = 1;
+      P.p = p; P.vals = {}; P.focus = 0; P.locked = false; P.fresh = false; P.phase = 1; P.justAdv = false;
       const hasConv = p.form === 'sym' && p.conv && Object.keys(p.conv).length;
       P.phases = p.steps ? [p.boxes.filter((k) => /^s\d$/.test(k)), p.boxes.filter((k) => !/^s\d$/.test(k))] : hasConv ? [Object.keys(p.conv), ['s']] : null;
       P.order = P.phases ? P.phases[0].slice() : p.boxes.slice();
@@ -3044,12 +3044,19 @@ window.MK = window.MK || {}; window.MK.ASSET_SIZES = {"bg1":[1024,1536],"bg2":[1
     // ---- キー ----
     function key(k) {
       if (P.locked || !P.p) return;
+      // 自動で 次の欄へ 進んだ すぐあとの Enter は 1回だけ 何もしない（「数を入れたら Enter」の子が 欄を 1つ とばさないように。2026-12-07 キーボードの点検）
+      const justAdv = P.justAdv; P.justAdv = false;
       if (P.ext) { P.ext(k); return; }   // やり直しの □うめ：テンキーは 左の □へ
       const box = P.order[P.focus];
       if (k === 'ok') { submit(); return; }
       if (k === 'clear') { P.vals[box] = ''; opts.onType && opts.onType('clear'); paint(); return; }
       if (k === 'back') { if (P.focus > 0) P.focus -= 1; P.fresh = !!P.vals[P.order[P.focus]]; opts.onType && opts.onType('back'); paint(); return; }
-      if (k === 'next') { if (P.focus < P.order.length - 1) P.focus += 1; else { submit(); return; } paint(); return; }
+      if (k === 'next') {
+        if (justAdv) { paint(); return; }
+        if (P.focus < P.order.length - 1) { P.focus += 1; P.fresh = !!P.vals[P.order[P.focus]]; } else { submit(); return; }
+        paint(); return;
+      }
+      if (k === 'right') { if (P.focus < P.order.length - 1) { P.focus += 1; P.fresh = !!P.vals[P.order[P.focus]]; } paint(); return; }   // → は 欄を うごくだけ（答えは 出さない）
       if (k === 'prev') { if (P.focus > 0) P.focus -= 1; P.fresh = !!P.vals[P.order[P.focus]]; paint(); return; }
       if (k === 'bs') {
         if (P.vals[box]) P.vals[box] = P.vals[box].slice(0, -1);
@@ -3075,7 +3082,7 @@ window.MK = window.MK || {}; window.MK.ASSET_SIZES = {"bg1":[1024,1536],"bg2":[1
       // 2けたまで入る欄は、2けた目が いらない数（4〜9）や 2けた入れたら 次へ。答えの数は 35 まで
       // 裏ステージ（大きい数）は 2けたの欄は いつも 2けた入るので、2けた入れたら 次へ
       const adv = box === 'n' ? false : box === 'd' ? (v.length >= 2 || v !== '1') : ml === 1 ? true : (v.length >= 2 || (!(P.p && P.p.big) && parseInt(v[0], 10) >= 4));
-      if (adv && P.focus < P.order.length - 1) { P.focus += 1; P.fresh = !!P.vals[P.order[P.focus]]; }
+      if (adv && P.focus < P.order.length - 1) { P.focus += 1; P.fresh = !!P.vals[P.order[P.focus]]; P.justAdv = true; }
       opts.onType && opts.onType(k);
       paint();
     }
@@ -3100,7 +3107,7 @@ window.MK = window.MK || {}; window.MK.ASSET_SIZES = {"bg1":[1024,1536],"bg2":[1
     // ①→② へ
     function setPhase(n) {
       if (!P.phases) return;
-      P.phase = n; P.order = P.phases[n - 1].slice(); P.focus = 0; P.fresh = !!P.vals[P.order[0]];
+      P.phase = n; P.order = P.phases[n - 1].slice(); P.focus = 0; P.fresh = !!P.vals[P.order[0]]; P.justAdv = false;
       root.classList.toggle('ph1', n === 1);
       if (P.p.form === 'sym') {
         buildPad(n === 1 ? 'num' : 'sym');
@@ -3500,7 +3507,7 @@ window.MK = window.MK || {}; window.MK.ASSET_SIZES = {"bg1":[1024,1536],"bg2":[1
 
   function go(name, arg) {
     if (app.cleanup) { try { app.cleanup(); } catch (e) { /* ignore */ } app.cleanup = null; }
-    app.screen = name; app.arg = arg; app.busy = false;
+    app.screen = name; app.arg = arg; app.busy = false; app.screenAt = Date.now();
     stage.innerHTML = '';
     const fn = SCREENS[name] || SCREENS.title;
     fn(arg || {});
@@ -4061,9 +4068,21 @@ window.MK = window.MK || {}; window.MK.ASSET_SIZES = {"bg1":[1024,1536],"bg2":[1
       const b = [...stage.querySelectorAll('.uraov .ugo, .setov:not([hidden]) .go, .nextwrap:not([hidden]) .next, .topv .back:not([hidden])')].find((x) => x.offsetParent !== null);
       if (b) { e.preventDefault(); if (Date.now() - (app.shownAt || 0) > 800 && !e.repeat) b.click(); return; }
     }
+    // 表紙・ホームは Enter で「始める・続ける」（Tab で えらんだ ボタンが あるときは そのボタン）。画面が 出て すぐは おさない：物語の おわりの Enter の 連打で 章が 始まらないように
+    if (app.screen === 'title' || app.screen === 'map') {
+      if (e.key !== 'Enter' || e.repeat) return;
+      const ae = document.activeElement;
+      if (ae && ae.tagName === 'BUTTON' && stage.contains(ae) && ae.matches(':focus-visible')) return;
+      e.preventDefault();
+      if (Date.now() - (app.screenAt || 0) < 500) return;
+      const b = app.screen === 'title' ? stage.querySelector('.start') :
+        stage.querySelector('.uragate.now') || stage.querySelector('.chcard.now') || stage.querySelector('.chcard:not(.clr)') || stage.querySelector('.uragate');
+      if (b) b.click();
+      return;
+    }
     if (app.screen !== 'play' || !app.panel) return;
     const k = MK.util.toHalf(e.key);
-    const map = { Backspace: 'bs', Delete: 'clear', Enter: 'next', ArrowLeft: 'prev', ArrowRight: 'next', ArrowUp: 'up', ArrowDown: 'down', '>': '>', '<': '<', '=': '=' };
+    const map = { Backspace: 'bs', Delete: 'clear', Enter: 'next', ArrowLeft: 'prev', ArrowRight: 'right', ArrowUp: 'up', ArrowDown: 'down', '>': '>', '<': '<', '=': '=' };
     if (/^\d$/.test(k)) { e.preventDefault(); app.panel.key(k); return; }
     if (map[k]) { e.preventDefault(); app.panel.key(map[k]); }
   }
