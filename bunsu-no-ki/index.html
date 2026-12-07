@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>分数の木</title>
-<!-- build 202612072242 / 保存は localStorage のみ・外への送信なし -->
+<!-- build 202612072310 / 保存は localStorage のみ・外への送信なし -->
 <style>
 /* まめの木：見た目のすべて。画面は 1280×720 の板（#stage）を窓に合わせて拡大・縮小する */
 :root {
@@ -4150,7 +4150,8 @@ window.MK = window.MK || {}; window.MK.ASSET_SIZES = {"bg1":[1024,1536],"bg2":[1
       '<h3>' + F.rich('設定') + '</h3><div class="setlist">' +
       '<div class="srow"><span>音</span>' + seg2('sound', [[true, 'あり'], [false, 'なし']], st.sound) + '</div>' +
       '<div class="srow"><span>文字の大きさ</span>' + seg2('textSize', [['s', '小さめ'], ['m', 'ふつう'], ['l', '大きめ']], st.textSize) + '</div>' +
-      '<div class="srow"><span>テンキーの場所</span>' + seg2('padSide', [['right', '右'], ['left', '左']], st.padSide) + '</div>' +
+      // 左の ボタンが「左」、右の ボタンが「右」（本人 2026-12-08「左に左、右に右って書いててほしい」）
+      '<div class="srow"><span>テンキーの場所</span>' + seg2('padSide', [['left', '左'], ['right', '右']], st.padSide) + '</div>' +
       '<div class="srow"><span>動き</span>' + seg2('motion', [['normal', 'ふつう'], ['less', '少なめ']], st.motion) + '</div>' +
       (app.admin ? '<div class="teacher"><b>先生用</b>' +
         '<div class="srow"><span>1面の葉っぱ</span>' + seg2('perStage', [[5, '5'], [10, '10'], [15, '15']], st.perStage) + '</div>' +
