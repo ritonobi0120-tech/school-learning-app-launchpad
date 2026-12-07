@@ -1766,6 +1766,41 @@
         });
         if (pick) { f.box = pick.a.box; f.cand = pick.a; pick.g.box = pick.b.box; pick.g.cand = pick.b; }
       });
+      // それでも となりの 数と かさなる ときは、その 場所から 数px だけ ずらして かさならない 所を さがす
+      //  （7だんの かいだんの 角に 数が あつまり、「5m」と「7m」が 1px かさなって いた。地下26階・めいきゅうの主。2026-12-07）
+      //  しるしの はしの 先の 数は しるしの 線の 向きに だけ（線を のばして つなぐので）、ほかは 辺に そって か 外へ。
+      //  線・点線・図の 中・ほかの 辺への 近さが 今より わるく なる 場所は とらない
+      free.forEach(function (f) {
+        const rest = free.filter(function (o) { return o !== f; }).map(function (o) { return o.box; });
+        const j0 = judge(f, f.box, rest);
+        if (!(j0.lab > 0)) return;
+        const along = f.horiz ? [1, 0] : [0, 1], out = f.horiz ? [0, f.dir] : [f.dir, 0];
+        let dirs;
+        if (f.cand && f.cand.end) {
+          const c0x = (f.box.x1 + f.box.x2) / 2, c0y = (f.box.y1 + f.box.y2) / 2;
+          const away = f.horiz ? (c0x < (f.pa + f.pb) / 2 ? -1 : 1) : (c0y < (f.pa + f.pb) / 2 ? -1 : 1);
+          dirs = [f.horiz ? [away, 0] : [0, away]];
+        } else {
+          dirs = [along, [-along[0], -along[1]], out];
+        }
+        // ぎりぎり はなすだけでは 見た目が 変わらないので、となりの 数とは 字の まわりの あきの 外に さらに 4px あける
+        const others = rest.concat(occupied);
+        let best = null;
+        for (let s = 1; s <= 14 && !best; s += 1) {
+          dirs.forEach(function (d) {
+            if (best) return;
+            const bx = { x1: f.box.x1 + d[0] * s, x2: f.box.x2 + d[0] * s, y1: f.box.y1 + d[1] * s, y2: f.box.y2 + d[1] * s };
+            if (bx.x1 < 3 || bx.y1 < 3 || bx.x2 > geo.bw - 3 || bx.y2 > geo.bh - 3) return;
+            const roomy = { x1: bx.x1 - 4, x2: bx.x2 + 4, y1: bx.y1 - 4, y2: bx.y2 + 4 };
+            if (others.some(function (o) { return boxesOverlap(roomy, o) > 0; })) return;
+            const j = judge(f, bx, rest);
+            if (j.lab > 0 || j.line > j0.line || j.dash > j0.dash || j.inside > j0.inside + 0.01) return;
+            if (j.dOther < Math.min(j0.dOther, 8) || j.dOwn > j0.dOwn + 10) return;
+            best = bx;
+          });
+        }
+        if (best) f.box = best;
+      });
 
       const audit = host.__boardAudit || (host.__boardAudit = []);
       // しるしつきの 数は、しるしと 同じ 色に する（となりの しるしとは ちがう 色。どの 数が どの しるしか 色で たどれる）
