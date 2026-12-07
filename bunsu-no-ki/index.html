@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>分数の木</title>
-<!-- build 202612070404 / 保存は localStorage のみ・外への送信なし -->
+<!-- build 202612070429 / 保存は localStorage のみ・外への送信なし -->
 <style>
 /* まめの木：見た目のすべて。画面は 1280×720 の板（#stage）を窓に合わせて拡大・縮小する */
 :root {
@@ -29,7 +29,7 @@ rt { font-size: 0.45em; }
 .bigbtn:active { transform: translateY(4px); box-shadow: 0 2px 0 var(--gd); }
 .smallbtn { font-size: 22px; padding: 8px 18px; border-radius: 26px; background: #fff; border: 3px solid var(--g); color: var(--ink); }
 .smallbtn.danger { border-color: #e8590c; color: #c92a2a; }
-.adminbtn { position: absolute; top: 6px; left: 50%; transform: translateX(-50%); z-index: 50; font-size: 16px; padding: 4px 14px; border-radius: 14px; background: #2b2b2b; color: #fff; opacity: .75; }
+.adminbtn { position: absolute; top: 6px; left: 50%; transform: translateX(-50%); z-index: 50; font-size: 16px; padding: 4px 14px; border-radius: 14px; background: #fff; color: #3d5a18; border: 2px solid #6a9a2a; opacity: .9; }
 .toast { position: absolute; top: 70px; left: 50%; transform: translateX(-50%); z-index: 60; background: rgba(43, 43, 43, .88); color: #fff; font-size: 24px; padding: 10px 22px; border-radius: 22px; animation: toast 2.6s both; pointer-events: none; }
 @keyframes toast { 0% { opacity: 0; transform: translate(-50%, -8px); } 10%, 85% { opacity: 1; transform: translate(-50%, 0); } 100% { opacity: 0; } }
 
@@ -555,6 +555,8 @@ i.lf.on { background: var(--g); }
 /* 先生の目通し：やり直しの画面の「さっきの答え」の .pv が、目通しの枠の .pv（右の画面の入れ物）と 同じ名前なので 戻す */
 .revframe .fxbox .pv, .revframe.wide .pv1280 .fxbox .pv { position: static; left: auto; top: auto; width: auto; height: auto; transform: none; }
 .fxreveal p { word-break: keep-all; overflow-wrap: anywhere; }
+
+.story .sp.slot.under { opacity: 0; }
 
 </style>
 </head>
@@ -3695,7 +3697,8 @@ window.MK = window.MK || {}; window.MK.ASSET_SIZES = {"bg1":[1024,1536],"bg2":[1
     let n = 0, tm = null, done = false;
     const restart = (el, cls) => { el.classList.remove(cls); void el.offsetWidth; el.classList.add(cls); };
     function showPanel(i) {
-      sps.forEach((el, k) => { if (k < i - 1) { el.classList.remove('big'); el.classList.add('slot'); } });
+      // 前のコマは すみへ小さく、大きいコマの うしろでは 見せない（飛び出す とちゅうに 前のコマの ふちが 左に 線のように のぞいていた）
+      sps.forEach((el, k) => { if (k < i - 1) { el.classList.remove('big'); el.classList.add('slot', 'under'); } });
       const el = sps[i - 1];
       el.classList.add('show', 'big');
       if (!less) { restart(flash, 'go'); restart(burst, 'go'); }
@@ -3707,7 +3710,7 @@ window.MK = window.MK || {}; window.MK.ASSET_SIZES = {"bg1":[1024,1536],"bg2":[1
       if (done) return;
       clearTimeout(tm);
       if (n < 4) { n += 1; showPanel(n); tm = setTimeout(next, HOLD); return; }
-      sps.forEach((el) => { el.classList.remove('big'); el.classList.add('slot'); });   // 4コマを まとめて
+      sps.forEach((el) => { el.classList.remove('big', 'under'); el.classList.add('slot'); });   // 4コマを まとめて
       done = true; btn.hidden = false;
       const sk = $('.skip', scr); if (sk) sk.remove();
     }
