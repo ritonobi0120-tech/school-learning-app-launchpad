@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>分数の木を学校のGASへ</title>
+<style>
+:root { --ink:#1f2933; --sub:#52606d; --line:#d9e2ec; --bg:#f7f9fb; --card:#fff; --accent:#2f6fb0; --ok:#2f855a; }
+* { box-sizing:border-box; }
+body { margin:0; background:var(--bg); color:var(--ink); font-family:system-ui,-apple-system,"Hiragino Sans","Noto Sans JP","Yu Gothic UI",sans-serif; line-height:1.7; }
+main { max-width:760px; margin:0 auto; padding:24px 16px 64px; }
+h1 { font-size:24px; margin:0 0 6px; }
+.lead { color:var(--sub); margin:0 0 24px; }
+section { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:20px; margin:0 0 20px; }
+h2 { font-size:19px; margin:0 0 4px; }
+.why { color:var(--sub); margin:0 0 14px; font-size:15px; }
+pre { background:#eef2f6; color:var(--ink); border:1px solid var(--line); border-radius:8px; padding:14px; overflow-x:auto; font-size:13px; line-height:1.55; margin:0 0 10px; white-space:pre; }
+button { font:inherit; font-size:16px; font-weight:700; color:#fff; background:var(--accent); border:0; border-radius:8px; padding:10px 22px; cursor:pointer; min-width:120px; }
+button.done { background:var(--ok); }
+ol { padding-left:1.4em; margin:14px 0 0; }
+li { margin:0 0 8px; }
+.note { font-size:14px; color:var(--sub); margin:12px 0 0; }
+.copybar { display:flex; align-items:center; gap:12px; flex-wrap:wrap; }
+.msg { font-size:14px; color:var(--ok); }
+footer { color:var(--sub); font-size:12px; text-align:center; }
+</style>
+</head>
+<body>
+<main>
+<h1>分数の木を学校のGASへ</h1>
+<p class="lead">学校アカウントで、このページを見ながら進めます。「コピー」を押して、GASに貼るだけ。面積の塔のときと同じやり方です。</p>
+
+<section>
+<h2>コード.gs に1つ貼る</h2>
+<p class="why">開くたびに共有版の分数の木を取ってきて見せます。こちらで直すと、子どもの画面にもそのまま出ます（貼り直しなし）。</p>
+<pre id="codeA">// 分数の木（学校用）: 開くたびに共有版を取ってきて見せる。子どものデータはどこにも送らない（記録はその端末のブラウザの中だけ）
+function doGet() {
+  var url = 'https://ritonobi0120-tech.github.io/school-learning-app-launchpad/bunsu-no-ki/?t=' + Date.now();
+  var html = UrlFetchApp.fetch(url).getContentText('UTF-8');
+  return HtmlService.createHtmlOutput(html)
+    .setTitle('分数の木')
+    .addMetaTag('viewport', 'width=device-width, initial-scale=1');
+}
+</pre>
+<div class="copybar"><button type="button" id="copyA">コピー</button><span class="msg" id="msgA"></span></div>
+<ol>
+<li>学校アカウントで <b>script.google.com</b> を開き、左上の「新しいプロジェクト」</li>
+<li>左上の「無題のプロジェクト」を押して、名前を「分数の木」に</li>
+<li>「コード.gs」の中を全部消して（Ctrl+A → Delete）、上のコードを貼る（Ctrl+V）→ Ctrl+S で保存</li>
+<li>右上の「デプロイ」→「新しいデプロイ」</li>
+<li>「種類の選択」の歯車 →「ウェブアプリ」</li>
+<li>「次のユーザーとして実行」は「自分」、「アクセスできるユーザー」は学校のドメイン内の全員（e-net.nara.jp）→「デプロイ」</li>
+<li>「アクセスを承認」が出たら押して、自分の学校アカウントを選び「許可」（外のページを読みにいくための許可）</li>
+<li>出てきた「ウェブアプリ」のURLを「コピー」→ 新しいタブで開き、分数の木の表紙が出たらできあがり。このURLをClassroomへ</li>
+</ol>
+<p class="note">はじめて開くときは、絵が多いので数秒かかります（共有版は 4983KB）。「許可」のところで止められた・開いたらエラーが出た、のときは、出た画面を写真にしてチャットへ。</p>
+</section>
+<footer>build 202612071055</footer>
+</main>
+<script>
+(function () {
+  function copyText(text) {
+    var ta = document.createElement('textarea');
+    ta.value = text; ta.setAttribute('readonly', ''); ta.style.position = 'fixed'; ta.style.top = '-1000px';
+    document.body.appendChild(ta); ta.select();
+    var ok = false;
+    try { ok = document.execCommand('copy'); } catch (e) { ok = false; }
+    document.body.removeChild(ta);
+    if (!ok && navigator.clipboard) { navigator.clipboard.writeText(text); ok = true; }
+    return ok;
+  }
+  document.getElementById('copyA').addEventListener('click', function () {
+    var t = document.getElementById('codeA').textContent;
+    if (copyText(t)) { this.textContent = 'コピーした'; this.classList.add('done'); document.getElementById('msgA').textContent = 'コードをコピーしました。GASに貼ってね。'; }
+  });
+})();
+</script>
+</body>
+</html>

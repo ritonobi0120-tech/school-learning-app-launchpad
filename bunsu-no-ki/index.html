@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>分数の木</title>
-<!-- build 202612071009 / 保存は localStorage のみ・外への送信なし -->
+<!-- build 202612071055 / 保存は localStorage のみ・外への送信なし -->
 <style>
 /* まめの木：見た目のすべて。画面は 1280×720 の板（#stage）を窓に合わせて拡大・縮小する */
 :root {
@@ -703,6 +703,8 @@ i.lf.on { background: var(--g); }
 .card.word .wb { line-height: 1.85; }
 .ts-l .card.word .wb { line-height: 1.6; } .ts-l .card.word .wq { line-height: 1.2; }
 .fxnext.again { background: #e8590c; }
+/* 答えて 動いている あいだは メモの 紙を どける（2026-12-07 tools/mixed.py） */
+.play .memo-paper.away, .play .memo-cv.away { opacity: 0 !important; pointer-events: none !important; }
 
 </style>
 </head>
@@ -2861,11 +2863,13 @@ window.MK = window.MK || {}; window.MK.ASSET_SIZES = {"bg1":[1024,1536],"bg2":[1
     tools.innerHTML = '<button class="mbtn pen"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 21l3.5-1 11-11-2.5-2.5-11 11L3 21zm14.5-15.5l2.5 2.5 1.5-1.5a1.2 1.2 0 000-1.7l-.8-.8a1.2 1.2 0 00-1.7 0L17.5 5.5z"/></svg>ペン</button><button class="mbtn clr">消す</button>';
     btnHost.appendChild(tools);
     const penBtn = tools.querySelector('.pen'), clrBtn = tools.querySelector('.clr');
-    let on = false, drawing = false, last = null, strokes = [];
+    // act：いま 書いている 1本（指・ペン・マウスの どれか 1つだけ）。strokes の さいごが その線
+    let on = false, act = null, strokes = [];
 
     function setOn(v) { on = v; cv.classList.toggle('on', on); paper.classList.toggle('on', on); penBtn.classList.toggle('on', on); }
-    penBtn.onclick = () => setOn(!on);
-    clrBtn.onclick = () => clear();
+    // おしたあと ボタンに 入力の しるしを 残さない（スペースキーで ペンが 出たり しまわれたり しないように）
+    penBtn.onclick = () => { setOn(!on); penBtn.blur(); };
+    clrBtn.onclick = () => { clear(); clrBtn.blur(); };
 
     // 画面は 拡大・縮小されているので、指の場所を 板の 座標に なおす
     function pos(e) {
@@ -2881,29 +2885,41 @@ window.MK = window.MK || {}; window.MK.ASSET_SIZES = {"bg1":[1024,1536],"bg2":[1
       c.clearRect(0, 0, cv.width, cv.height);
       strokes.forEach((s) => { for (let i = 1; i < s.length; i++) line(s[i - 1], s[i]); if (s.length === 1) line(s[0], s[0]); });
     }
+    // 2026-12-07 キーボード・ペン・指を まぜる 点検（tools/mixed.py）で 直した：
+    //   手のひらを のせたまま ペンで 書くと 手のひらと ペンの 間に ななめの線・2本の指で ジグザグ → 書くのは 1本だけ。手のひらの 線は ペンが 来たら 消す
+    //   書いている とちゅうに Enter で 次の問題に なると エラー → 消したら 書きかけの 線も おわり
+    //   たくさん 書くと 1回 動かす たびに 全部を 書き直して おそくなる → 足した 1区間だけ 書く（色は うすくないので 見た目は 同じ）
+    //   右クリックでも 書けた → マウスは 左ボタンだけ
     cv.addEventListener('pointerdown', (e) => {
       if (!on) return;
+      if (e.pointerType === 'mouse' && e.button !== 0) return;
       e.preventDefault();
-      drawing = true; last = pos(e);
-      strokes.push([last]);
-      line(last, last);
+      if (act) {
+        if (e.pointerType === 'pen' && act.type !== 'pen') { strokes.pop(); redraw(); } else return;
+      }
+      const p = pos(e);
+      act = { id: e.pointerId, type: e.pointerType };
+      strokes.push([p]);
+      line(p, p);
       try { cv.setPointerCapture(e.pointerId); } catch (er) { /* ignore */ }
     });
     cv.addEventListener('pointermove', (e) => {
-      if (!on || !drawing) return;
+      if (!on || !act || e.pointerId !== act.id) return;
+      const s = strokes[strokes.length - 1];
+      if (!s) { act = null; return; }
       const p = pos(e);
-      strokes[strokes.length - 1].push(p);
-      // ふちを きれいに つなぐため、さいごの 2点だけでなく その線を かきなおす
-      redraw();
-      last = p;
+      line(s[s.length - 1], p);
+      s.push(p);
     });
-    const end = () => { drawing = false; last = null; };
+    const end = (e) => { if (act && e.pointerId === act.id) act = null; };
     cv.addEventListener('pointerup', end);
     cv.addEventListener('pointercancel', end);
 
-    function clear() { strokes = []; c.clearRect(0, 0, cv.width, cv.height); }
+    function clear() { strokes = []; act = null; c.clearRect(0, 0, cv.width, cv.height); }
+    // 答えて 木を のぼる（落ちる）あいだは 紙を どけて 動きを 見せる。次の問題で もどす（ペンを 出したままの 子も 正解の のぼりが 見える）
+    function away(v) { cv.classList.toggle('away', !!v); paper.classList.toggle('away', !!v); if (v) act = null; }
     function destroy() { cv.remove(); paper.remove(); tools.remove(); }
-    return { clear, destroy, setOn, get on() { return on; } };
+    return { clear, destroy, setOn, away, get on() { return on; } };
   }
 
   MK.memo = { create };
@@ -3052,8 +3068,12 @@ window.MK = window.MK || {}; window.MK.ASSET_SIZES = {"bg1":[1024,1536],"bg2":[1
       if (k === 'clear') { P.vals[box] = ''; opts.onType && opts.onType('clear'); paint(); return; }
       if (k === 'back') { if (P.focus > 0) P.focus -= 1; P.fresh = !!P.vals[P.order[P.focus]]; opts.onType && opts.onType('back'); paint(); return; }
       if (k === 'next') {
+        // 全部の欄が うまっていれば 答える（ちがう じゅんで 入れた子も Enter 1回で 答えられる）。
+        // まだ 空の欄が あるとき、自動で 進んだ すぐあとの Enter は 何もしない（進んだ先に 前の数が 残っていても、そこに 入れ直せるように）
+        if (P.order.every((b) => P.vals[b])) { submit(); return; }
         if (justAdv) { paint(); return; }
-        if (P.focus < P.order.length - 1) { P.focus += 1; P.fresh = !!P.vals[P.order[P.focus]]; } else { submit(); return; }
+        if (P.focus >= P.order.length - 1) { submit(); return; }
+        P.focus += 1; P.fresh = !!P.vals[P.order[P.focus]];
         paint(); return;
       }
       if (k === 'right') { if (P.focus < P.order.length - 1) { P.focus += 1; P.fresh = !!P.vals[P.order[P.focus]]; } paint(); return; }   // → は 欄を うごくだけ（答えは 出さない）
@@ -3709,7 +3729,7 @@ window.MK = window.MK || {}; window.MK.ASSET_SIZES = {"bg1":[1024,1536],"bg2":[1
     function showProblem() {
       const p = E.current(s);
       save();
-      memo && memo.clear();
+      if (memo) { memo.clear(); memo.away(false); }
       panel.show(p, { peek: app.admin && s.settings.peek });
       // 関所（面の さいごの 1枚）・答えを見せた問題の もう一度
       const gb = $('.gatebadge'); if (gb) gb.remove();
@@ -3724,6 +3744,7 @@ window.MK = window.MK || {}; window.MK.ASSET_SIZES = {"bg1":[1024,1536],"bg2":[1
       save();
       if (res.kind === 'form') { MK.sound.play('form'); panel.showHint(res.hint, input, 'form'); return; }
       app.busy = true;
+      memo && memo.away(true);
       hud(res.setEnd);   // 左上の豆は 答えた しゅんかんに ぬる（動きが おわるのを 待たない）
       if (res.kind === 'correct') {
         MK.sound.play('ok');
@@ -4081,6 +4102,7 @@ window.MK = window.MK || {}; window.MK.ASSET_SIZES = {"bg1":[1024,1536],"bg2":[1
       return;
     }
     if (app.screen !== 'play' || !app.panel) return;
+    if (e.key === ' ') { e.preventDefault(); return; }   // スペースは 使わない（ボタンが 勝手に おされないように）
     const k = MK.util.toHalf(e.key);
     const map = { Backspace: 'bs', Delete: 'clear', Enter: 'next', ArrowLeft: 'prev', ArrowRight: 'right', ArrowUp: 'up', ArrowDown: 'down', '>': '>', '<': '<', '=': '=' };
     if (/^\d$/.test(k)) { e.preventDefault(); app.panel.key(k); return; }
