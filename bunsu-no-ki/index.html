@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>分数の木</title>
-<!-- build 202612071327 / 保存は localStorage のみ・外への送信なし -->
+<!-- build 202612072223 / 保存は localStorage のみ・外への送信なし -->
 <style>
 /* まめの木：見た目のすべて。画面は 1280×720 の板（#stage）を窓に合わせて拡大・縮小する */
 :root {
@@ -1900,10 +1900,11 @@ i.lf.on { background: var(--g); }
     // 区切り：10問 か 葉の上まで
     const reached = state.leaf >= state.settings.perStage;
     if (state.set.n >= SET_SIZE || reached) {
-      out.setEnd = { n: state.set.n, ok: state.set.ok, wrong: state.set.wrong.length, marks: (state.set.marks || []).slice() };
-      if (state.set.wrong.length) { state.fix = { items: state.set.wrong, i: 0, clear: reached }; out.fix = state.fix.items.length; }
+      const done = state.set;
+      out.setEnd = { n: done.n, ok: done.ok, wrong: done.wrong.length, marks: (done.marks || []).slice() };
+      if (done.wrong.length) { state.fix = { items: done.wrong, i: 0, clear: reached }; out.fix = state.fix.items.length; }
       else if (reached) Object.assign(out, clearStage(state));
-      state.set = freshSet();
+      if (state.set === done) state.set = freshSet();   // ほかの章の とちゅうに もどった ときは、その章の 区切りを そのまま 続ける
     }
     return out;
   }
@@ -1996,6 +1997,14 @@ i.lf.on { background: var(--g); }
       if (!rest.length) { state.allClear = true; out.allClear = true; state.leaf = state.settings.perStage; state.cur = null; return out; }
       // つぎは この章より先の、まだの面。先に無ければ 前の章の まだの面
       next = rest.find((x) => x.ch > st.ch) || rest[0];
+      // その章に とちゅうの 場所が あれば そこへ もどる（2026-12-07 抜け穴の点検：2-1 の 葉7で 1章へ 行き、1-4 を クリアすると 2-1 の 葉0 に なり、
+      // 2-1 で まちがえた 問題も やり直さずに 消えていた）
+      const sp = state.spots && state.spots[next.ch];
+      if (sp && S().stageById(sp.stage) && !state.cleared.includes(sp.stage)) {
+        state.stage = sp.stage; state.leaf = Math.min(sp.leaf || 0, state.settings.perStage - 1);
+        state.cur = sp.cur || null; state.redo = Array.isArray(sp.redo) ? sp.redo : []; state.set = sp.set || freshSet();
+        return out;
+      }
     }
     state.stage = next.id; state.leaf = 0; state.cur = null; state.set = freshSet();
     state.redo = state.redo.filter((r) => r.stage === next.id);
@@ -3421,7 +3430,7 @@ window.MK = window.MK || {}; window.MK.ASSET_SIZES = {"bg1":[1024,1536],"bg2":[1
       '<div class="srow"><span>ためしプレイ</span><button class="smallbtn trial">' + (app.trial ? 'いま：ためし中（子どもの記録は そのまま）' : 'いま：子どもの記録') + '</button></div>' +
       '<p class="anote">ためしプレイは 別の保存で動くので、この端末の子どもの記録は かわりません。</p>' +
       '<div class="srow"><span>1面の葉・落ちる・音など</span><button class="smallbtn set">せってい を開く</button></div>' +
-      '<h4>先生の番号</h4><p class="anote">表紙か章えらびの「分数の木」を 7回 つづけて おす → 3150</p>' +
+      '<h4>先生の番号</h4><p class="anote">表紙か章えらびの「分数の木」を 7回 つづけて おす → 先生の番号（番号は 画面に 出さない。子どもが のぞいても 入れないように）</p>' +
       '<div class="srow"><button class="smallbtn danger end">管理者モードを おわる</button></div></div></div>';
     let leaf = 0;
     body.querySelector('.leafsel').onclick = (e) => { const b = e.target.closest('.sg'); if (!b) return; leaf = +b.dataset.l; body.querySelectorAll('.leafsel .sg').forEach((x) => x.classList.toggle('on', x === b)); };
@@ -3577,8 +3586,11 @@ window.MK = window.MK || {}; window.MK.ASSET_SIZES = {"bg1":[1024,1536],"bg2":[1
     loadState();
     g.addEventListener('keydown', onKey);
     g.addEventListener('storage', onStorage);
+    // アドレスの「?go=画面」は 先生用に 入っている ときだけ（2026-12-07 抜け穴の点検：?go=admin で 番号なしに 先生の画面に 入れた）
     const m = /[?&]go=([\w-]+)/.exec(g.location ? g.location.search : '');
-    go(m ? m[1] : 'title');
+    go(m && app.admin ? m[1] : 'title');
+    // 先生用の 2時間切れは、読み込み直さなくても 効かせる（開いたままの 端末で 子どもが 使えないように）
+    setInterval(endAdminIfExpired, 30000);
   }
   function fit() {
     const s = Math.min(g.innerWidth / 1280, g.innerHeight / 720);
@@ -3610,7 +3622,14 @@ window.MK = window.MK || {}; window.MK.ASSET_SIZES = {"bg1":[1024,1536],"bg2":[1
     if (stage) { stage.classList.remove('ts-s', 'ts-m', 'ts-l'); stage.classList.add('ts-' + st.textSize); }
   }
 
+  function endAdminIfExpired() {
+    if (!app.admin || PR.isAdmin()) return false;
+    app.admin = false; app.trial = false; loadState();
+    if (app.screen === 'admin' || app.screen === 'play') go('title');   // 先生の画面・答えを出した 問題の 画面から はなれる
+    return true;
+  }
   function go(name, arg) {
+    if (app.admin && !PR.isAdmin()) { app.admin = false; app.trial = false; loadState(); if (name === 'admin') name = 'title'; }
     if (app.cleanup) { try { app.cleanup(); } catch (e) { /* ignore */ } app.cleanup = null; }
     app.screen = name; app.arg = arg; app.busy = false; app.screenAt = Date.now();
     stage.innerHTML = '';
