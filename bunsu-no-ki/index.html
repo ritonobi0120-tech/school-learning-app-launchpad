@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>分数の木</title>
-<!-- build 202612070943 / 保存は localStorage のみ・外への送信なし -->
+<!-- build 202612070951 / 保存は localStorage のみ・外への送信なし -->
 <style>
 /* まめの木：見た目のすべて。画面は 1280×720 の板（#stage）を窓に合わせて拡大・縮小する */
 :root {
@@ -1758,6 +1758,8 @@ i.lf.on { background: var(--g); }
  * - やり直しは 面積の塔と同じ（本人 2026-12-07「いいんじゃないか」）：
  *   ① □うめで 正しい手順を 1つずつ たどる（同じ□で 2回 止まったら、そこだけ 助ける）
  *   ② 元の問題に もう一度 答える。3回 まちがえたら 答えを見せて 写させ、次の区切りで その問題を もう一度 出す
+ *   □うめで 助け（「ここは 4 だよ」）を □の数の 半分より 多く 使った問題も、次の区切りで もう一度 出す
+ *   （わざと 2回ずつ まちがえて 数を 見れば 考えずに 進めてしまう 抜け道を 止める。本人 2026-12-07「とめる」）
  * - 関所：面の さいごの 1枚（葉9→10）の 問題。まちがえると 落ちるので、もう一度 登って 関所に もどる
  * - まちがえた型は、あとで数を変えてもう一度出す
  * - 今の問題は保存するので、読みこみ直しても同じ問題から（ずるができない）。章を行き来しても同じ
@@ -1897,10 +1899,13 @@ i.lf.on { background: var(--g); }
     if (res.kind === 'correct') {
       st.ok += 1;
       pushLog(state, p, input, true);
-      // 答えを見せて 写した問題は、次の区切りで もう一度（自分の力で）
-      if (it.revealed) (state.carry = state.carry || []).push({ stage: it.src || state.stage, seed: it.seed, variant: it.variant });
+      // 答えを見せて 写した問題・助けを 半分より 多く 使った問題は、次の区切りで もう一度（自分の力で）
+      const boxSteps = steps.filter((x) => x.a != null).length;
+      const helped = Object.values(it.stalls || {}).filter((n) => n >= 2).length;
+      const leaned = boxSteps > 0 && helped * 2 > boxSteps;
+      if (it.revealed || leaned) (state.carry = state.carry || []).push({ stage: it.src || state.stage, seed: it.seed, variant: it.variant });
       fx.i += 1;
-      const out = { kind: 'correct', climbed: false, fixLeft: fx.items.length - fx.i, copied: it.revealed };
+      const out = { kind: 'correct', climbed: false, fixLeft: fx.items.length - fx.i, copied: it.revealed || leaned };
       if (fx.i >= fx.items.length) {
         out.fixDone = true;
         const clear = fx.clear;
