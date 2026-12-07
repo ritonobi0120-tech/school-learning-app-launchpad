@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>分数の木</title>
-<!-- build 202612072223 / 保存は localStorage のみ・外への送信なし -->
+<!-- build 202612072242 / 保存は localStorage のみ・外への送信なし -->
 <style>
 /* まめの木：見た目のすべて。画面は 1280×720 の板（#stage）を窓に合わせて拡大・縮小する */
 :root {
@@ -3430,7 +3430,7 @@ window.MK = window.MK || {}; window.MK.ASSET_SIZES = {"bg1":[1024,1536],"bg2":[1
       '<div class="srow"><span>ためしプレイ</span><button class="smallbtn trial">' + (app.trial ? 'いま：ためし中（子どもの記録は そのまま）' : 'いま：子どもの記録') + '</button></div>' +
       '<p class="anote">ためしプレイは 別の保存で動くので、この端末の子どもの記録は かわりません。</p>' +
       '<div class="srow"><span>1面の葉・落ちる・音など</span><button class="smallbtn set">せってい を開く</button></div>' +
-      '<h4>先生の番号</h4><p class="anote">表紙か章えらびの「分数の木」を 7回 つづけて おす → 先生の番号（番号は 画面に 出さない。子どもが のぞいても 入れないように）</p>' +
+      '<h4>先生の番号</h4><p class="anote">表紙か章えらびの「分数の木」を 7回 つづけて おす → 先生の番号<br>（番号は 画面に 出さない。子どもが のぞいても 入れないように）</p>' +
       '<div class="srow"><button class="smallbtn danger end">管理者モードを おわる</button></div></div></div>';
     let leaf = 0;
     body.querySelector('.leafsel').onclick = (e) => { const b = e.target.closest('.sg'); if (!b) return; leaf = +b.dataset.l; body.querySelectorAll('.leafsel .sg').forEach((x) => x.classList.toggle('on', x === b)); };
