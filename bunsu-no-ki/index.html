@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>分数の木</title>
-<!-- build 202612072310 / 保存は localStorage のみ・外への送信なし -->
+<!-- build 202612072342 / 保存は localStorage のみ・外への送信なし -->
 <style>
 /* まめの木：見た目のすべて。画面は 1280×720 の板（#stage）を窓に合わせて拡大・縮小する */
 :root {
@@ -2313,7 +2313,9 @@ window.MK = window.MK || {}; window.MK.ASSET_SIZES = {"bg1":[1024,1536],"bg2":[1
   };
 
   MK.sound = {
-    setOn(v) { on = !!v; if (on) ac(); },
+    setOn(v) { on = !!v; if (on) ac(); else if (MK.bgm) MK.bgm.stop(); },
+    // BGM（bgm.js）が 同じ 出口（重なっても 割れない）に つなぐ ため
+    audio() { const c = ac(); return c ? { ctx: c, out: master } : null; },
     get on() { return on; },
     play(name, arg) {
       if (!on) return;
@@ -2325,6 +2327,131 @@ window.MK = window.MK || {}; window.MK.ASSET_SIZES = {"bg1":[1024,1536],"bg2":[1
       } catch (e) { /* ignore */ }
     },
   };
+})(typeof globalThis !== 'undefined' ? globalThis : this);
+
+/* 分数の木：遊んでいる あいだの BGM（WebAudio で その場で 作る。外の 曲・ファイルは 使わない。既にある 曲に 似せない 自作の 短い ループ）
+ * 本人 2026-12-08「あとプレイ時の音ないぞ楽しげな感じ」
+ * - 鳴らすのは 問題を とく 画面（登る・下りる）だけ。やり直し・物語・表紙・章えらび・ゴールでは 鳴らさない
+ * - 音量は 効果音（テンキー・ピンポーン）より 小さく。高い音は 使わない（いちばん 高くて 659Hz。本人「高すぎると良くない」）
+ * - 設定の「音 なし」で 止まる。タブが うしろに 回ったら 止めて、もどったら 続ける
+ * - 案は 3つ（a はずむ行進・b ぽかぽか木琴・c ぴょこぴょこポップ）。本人が B を えらんだ（2026-12-08）
+ */
+(function (g) {
+  const MK = g.MK = g.MK || {};
+  const mf = (m) => 440 * Math.pow(2, (m - 69) / 12);
+  const VOL = 0.2;    // BGM 全体の 大きさ：テンキーの 音（-18dB）より 少し 小さく（-21dB くらい）。押した 音が 埋もれないように
+
+  // 曲：dt＝1マスの 秒、len＝マスの 数、notes＝[マス, 楽器, 音の高さ(MIDI), 長さ(マス)]
+  // 和音の 流れと メロディは ここで 作った オリジナル（有名な 曲の ふしを 使っていない）
+  function bars(list, perBar) { const out = []; list.forEach((bar, i) => bar.forEach(([s, m, l]) => out.push([i * perBar + s, m, l || 1]))); return out; }
+  const A_MEL = bars([
+    [[0, 64], [1, 67], [2, 72, 2], [4, 67], [5, 64], [6, 67, 2]],
+    [[0, 69], [1, 72], [2, 69, 2], [4, 64, 2], [6, 60, 2]],
+    [[0, 65], [1, 69], [2, 72], [3, 69], [4, 65, 2], [6, 67, 2]],
+    [[0, 71, 2], [2, 67, 2], [4, 62, 2], [6, 67, 2]],
+    [[0, 64], [1, 67], [2, 72], [3, 67], [4, 76, 2], [6, 74, 2]],
+    [[0, 72, 2], [2, 69, 2], [4, 64], [5, 67], [6, 69, 2]],
+    [[0, 65], [1, 69], [2, 74, 2], [4, 71], [5, 67], [6, 71, 2]],
+    [[0, 72, 4], [4, 67, 2], [6, 64, 2]],
+  ], 8);
+  const A_BASS = bars([[48, 55], [45, 52], [41, 48], [43, 50], [48, 55], [45, 52], [38, 43], [48, 55]].map(([r, f]) => [[0, r, 2], [2, f, 2], [4, r, 2], [6, f, 2]]), 8);
+  const B_MEL = bars([
+    [[0, 65], [1, 69], [2, 72], [3, 69, 2], [5, 65]],
+    [[0, 67, 2], [2, 64], [3, 60, 3]],
+    [[0, 62], [1, 65], [2, 69], [3, 74, 2], [5, 72]],
+    [[0, 70, 3], [3, 65, 3]],
+    [[0, 72], [1, 69], [2, 65], [3, 69], [4, 72], [5, 74]],
+    [[0, 72, 2], [2, 67], [3, 64, 3]],
+    [[0, 65], [1, 70], [2, 74], [3, 72], [4, 67], [5, 64]],
+    [[0, 65, 3], [3, 60], [4, 65, 2]],
+  ], 6);
+  const B_BASS = bars([[41, 48], [36, 43], [38, 45], [46, 41], [41, 48], [36, 43], [46, 48], [41, 48]].map(([r, f]) => [[0, r, 3], [3, f, 3]]), 6);
+  const C_MEL = bars([
+    [[0, 67], [1, 71], [2, 74], [3, 71], [4, 67], [5, 69], [6, 71, 2]],
+    [[0, 71], [1, 69], [2, 67], [3, 64], [4, 67, 2], [6, 64, 2]],
+    [[0, 64], [1, 67], [2, 72, 2], [4, 71], [5, 69], [6, 67, 2]],
+    [[0, 66, 2], [2, 69, 2], [4, 74, 2], [6, 72], [7, 71]],
+    [[0, 67], [1, 71], [2, 74], [3, 71], [4, 76, 2], [6, 74, 2]],
+    [[0, 71, 2], [2, 67, 2], [4, 64], [5, 66], [6, 67, 2]],
+    [[0, 72], [1, 71], [2, 69, 2], [4, 66], [5, 69], [6, 74, 2]],
+    [[0, 71, 2], [2, 67, 2], [4, 67, 4]],
+  ], 8);
+  const C_BASS = bars([43, 40, 36, 38, 43, 40, 36, 43].map((r) => [[0, r], [2, r + 12], [4, r], [6, r + 12]]), 8);
+  const beat = (n, perBar, hits) => { const out = []; for (let b = 0; b < n; b++) hits.forEach((s) => out.push(b * perBar + s)); return out; };
+
+  const SONGS = {
+    a: { name: 'はずむ行進', dt: 60 / 116 / 2, len: 64, lead: 'lead', mel: A_MEL, bass: A_BASS, kick: beat(8, 8, [0, 4]), hat: beat(8, 8, [2, 6]) },
+    b: { name: 'ぽかぽかもっきん', dt: 60 / 100 / 2, len: 48, lead: 'mar', mel: B_MEL, bass: B_BASS, wood: beat(8, 6, [0, 3]) },
+    c: { name: 'ぴょこぴょこポップ', dt: 60 / 128 / 2, len: 64, lead: 'pluck', mel: C_MEL, bass: C_BASS, kick: beat(8, 8, [0, 4]), hat: beat(8, 8, [1, 3, 5, 7]), snare: beat(8, 8, [2, 6]) },
+  };
+  const DEFAULT = 'b';   // 本人 2026-12-08 3案（動画で 聞きくらべ）から「B」（ぽかぽか木琴）
+
+  let song = null, gain = null, timer = 0, next = 0, step = 0, want = null, noiseBuf = null;
+  const audio = () => (MK.sound && MK.sound.audio ? MK.sound.audio() : null);
+
+  function env(c, node, t, peak, dur, attack) {
+    const gn = c.createGain();
+    gn.gain.setValueAtTime(0.0001, t);
+    gn.gain.exponentialRampToValueAtTime(peak, t + (attack || 0.008));
+    gn.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    node.connect(gn).connect(gain);
+    return gn;
+  }
+  function osc(c, type, f, t, dur, peak, lp) {
+    const o = c.createOscillator(); o.type = type; o.frequency.setValueAtTime(f, t);
+    let n = o;
+    if (lp) { const fl = c.createBiquadFilter(); fl.type = 'lowpass'; fl.frequency.value = lp; o.connect(fl); n = fl; }
+    env(c, n, t, peak, dur);
+    o.start(t); o.stop(t + dur + 0.05);
+  }
+  function hit(c, t, kind) {
+    if (kind === 'kick') { const o = c.createOscillator(); o.frequency.setValueAtTime(120, t); o.frequency.exponentialRampToValueAtTime(48, t + 0.12); env(c, o, t, 0.12, 0.14); o.start(t); o.stop(t + 0.2); return; }
+    if (kind === 'wood') { osc(c, 'sine', 620, t, 0.06, 0.07); return; }
+    if (!noiseBuf) { const len = Math.floor(c.sampleRate * 0.2); noiseBuf = c.createBuffer(1, len, c.sampleRate); const d = noiseBuf.getChannelData(0); for (let i = 0; i < len; i++) d[i] = Math.random() * 2 - 1; }
+    const src = c.createBufferSource(), fl = c.createBiquadFilter(); src.buffer = noiseBuf;
+    fl.type = kind === 'hat' ? 'highpass' : 'bandpass'; fl.frequency.value = kind === 'hat' ? 6500 : 1800; fl.Q.value = 0.8;
+    src.connect(fl); env(c, fl, t, kind === 'hat' ? 0.035 : 0.07, kind === 'hat' ? 0.04 : 0.1, 0.003);
+    src.start(t); src.stop(t + 0.2);
+  }
+  function lead(c, kind, m, t, dur) {
+    const f = mf(m);
+    if (kind === 'mar') { osc(c, 'sine', f, t, Math.min(0.5, dur + 0.15), 0.16); osc(c, 'sine', f * 4, t, 0.06, 0.02); return; }   // 木琴：すぐ 消える 音に 高い 倍音を 少し
+    if (kind === 'pluck') { osc(c, 'square', f, t, Math.min(0.22, dur * 0.8), 0.06, 1500); return; }                                // ぴょこぴょこ：短く はねる
+    osc(c, 'triangle', f, t, dur * 0.85, 0.13);                                                                                   // 行進：やわらかい 三角の 波
+  }
+  function schedule(s, t) {
+    const c = gain.context, S = song;
+    S.mel.forEach(([k, m, l]) => { if (k === s) lead(c, S.lead, m, t, l * S.dt); });
+    S.bass.forEach(([k, m, l]) => { if (k === s) osc(c, 'triangle', mf(m), t, Math.max(0.18, l * S.dt * 0.9), 0.13); });
+    ['kick', 'hat', 'snare', 'wood'].forEach((kind) => { if (S[kind] && S[kind].includes(s)) hit(c, t, kind); });
+  }
+  function tick() {
+    if (!gain) return;
+    const c = gain.context;
+    if (next < c.currentTime) next = c.currentTime + 0.05;   // うしろに 回って おくれた ときは 今から
+    while (next < c.currentTime + 0.4) { schedule(step, next); next += song.dt; step = (step + 1) % song.len; }
+  }
+  function start(name) {
+    want = name || DEFAULT;
+    if (!MK.sound || !MK.sound.on || (g.document && g.document.hidden)) return;
+    stopNow();
+    const a = audio(); if (!a) return;
+    const c = a.ctx;
+    if (c.state === 'suspended') c.resume();
+    song = SONGS[want] || SONGS[DEFAULT];
+    gain = c.createGain(); gain.gain.setValueAtTime(0.0001, c.currentTime); gain.gain.exponentialRampToValueAtTime(VOL, c.currentTime + 0.8);
+    gain.connect(a.out);
+    next = c.currentTime + 0.12; step = 0;
+    tick(); timer = setInterval(tick, 90);
+  }
+  function stopNow() {
+    clearInterval(timer); timer = 0;
+    if (gain) { const g0 = gain, c = g0.context; gain = null; try { g0.gain.cancelScheduledValues(c.currentTime); g0.gain.setTargetAtTime(0.0001, c.currentTime, 0.12); } catch (e) { /* ignore */ } setTimeout(() => { try { g0.disconnect(); } catch (e) { /* ignore */ } }, 900); }
+  }
+  function stop() { want = null; stopNow(); }
+  if (g.document) g.document.addEventListener('visibilitychange', () => { if (g.document.hidden) stopNow(); else if (want && !gain) start(want); });
+
+  MK.bgm = { start, stop, SONGS, DEFAULT, get playing() { return !!gain; }, get song() { return want; } };
 })(typeof globalThis !== 'undefined' ? globalThis : this);
 
 /* 分数の木（中の名前は まめの木）：ゴールのお祝い（紙ふぶき・葉っぱ・花火）。canvas に描く
@@ -3809,8 +3936,10 @@ window.MK = window.MK || {}; window.MK.ASSET_SIZES = {"bg1":[1024,1536],"bg2":[1
     panel.setPadSide(s.settings.padSide);
     // メモ（手書き）：左の画面の上に書ける（面積の塔と同じ。次の問題で消える）
     const memo = MK.memo ? MK.memo.create($('.play'), $('.hud')) : null;
-    app.cleanup = () => { scene.destroy(); memo && memo.destroy(); };
+    app.cleanup = () => { scene.destroy(); memo && memo.destroy(); MK.bgm && MK.bgm.stop(); };
     app.panel = panel; app.scene = scene;
+    // 問題を とく あいだは 楽しげな BGM（本人 2026-12-08「プレイ時の音ないぞ楽しげな感じ」）。やり直しの 画面では 鳴らさない（上の fixScreen は ここまで 来ない）
+    if (MK.bgm) MK.bgm.start(app.bgmSong);
     $('.tomap').onclick = () => { if (!app.busy) go('map'); };
 
     const lc = () => { const st = S.stageById(s.stage); return ura ? s.leaf : st.inChapter * s.settings.perStage + s.leaf; };
