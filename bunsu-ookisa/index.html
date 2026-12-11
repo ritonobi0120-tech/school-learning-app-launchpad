@@ -1,0 +1,278 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>分数の大きさくらべ</title>
+<meta name="claude:search" content="分数の大きさを図で見る小学4年の算数の道具です。ふだんは分数1つ、ボタンで2つ出して大きさをくらべます。分子と分母を、つまみを右へ引っぱって1から10まで選ぶと、図が変わります。図は、よこのテープ・まるいケーキ・たてのテープの3つを切りかえられます。分母をふやすと切れ目がふえて、1こ分が小さくなります。図の上の「1」のかっこで、図まるごとが1だと分かります。1より大きい分数は、1の図をならべてあらわします。分数の大きさくらべ、等しい分数、仮分数、テープ図。">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=BIZ+UDPGothic:wght@700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: 教室のテレビに映す、静かでくっきりした算数の道具
+   IDEA: 分数1つ＝図1つ＝つまみ2本を、同じ色のひとかたまりにする（ToyTheater の分数の道具が土台）。ふだんは1つ、くらべる時だけ2つ
+   PICTURE: よこのテープ・まるいケーキ・たてのテープを切りかえる。分母を引くと切れ目がふえて1こ分が小さくなる。図の上の「1」のかっこで、図まるごとが1
+   COLOUR and TYPE: 白地と墨の線、上（左）の分数はオレンジ、下（右）の分数は青。BIZ UDPGothic
+   LAYOUT: 1280×720（たて画面は720×1280）の台を画面に合わせて拡大縮小。右上に 1つ・2つ の切りかえと、図の切りかえ3つ */
+@property --p{syntax:'<number>';inherits:false;initial-value:0}
+:root{--ink:#222222;--sub:#555555;--line:#333333;--track:#c9cdd2;--edge:#c9cdd2;--a:#f08c1e;--b:#2e7bd6}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:#ffffff;color:var(--ink);overflow:hidden}
+body{font-family:"BIZ UDPGothic","Noto Sans JP","Hiragino Sans","Yu Gothic",sans-serif;font-weight:700;
+  -webkit-user-select:none;user-select:none;touch-action:none}
+#stage{position:absolute;left:0;top:0;transform-origin:0 0}
+#stage>*{position:absolute}
+.a{--c:var(--a)}.b{--c:var(--b)}
+
+/* 図の切りかえ */
+.sw{display:flex;gap:10px}
+.swb{width:72px;height:52px;border-radius:10px;border:2px solid var(--edge);background:#ffffff;padding:0;cursor:pointer;display:grid;place-items:center}
+.swb[aria-pressed=true]{border:3px solid var(--ink)}
+.swb:focus-visible{outline:3px solid var(--b);outline-offset:3px}
+.ic{display:block;border:3px solid var(--line)}
+.ic1{width:42px;height:20px;background:linear-gradient(90deg,#9aa0a6 0 33%,#ffffff 0)}
+.ic2{width:32px;height:32px;border-radius:50%;background:conic-gradient(#9aa0a6 0 33%,#ffffff 0)}
+.ic3{width:20px;height:36px;background:linear-gradient(0deg,#9aa0a6 0 33%,#ffffff 0)}
+.dts{display:flex;gap:6px}
+.dt{width:18px;height:18px;border-radius:50%;background:var(--c)}
+
+/* 分数 */
+.frac{width:130px;display:flex;flex-direction:column;align-items:center;font-size:64px;line-height:1.05;font-variant-numeric:tabular-nums}
+.frac .bar{width:1.5em;height:6px;margin:6px 0;background:var(--c)}
+.sign{width:100px;text-align:center;font-size:72px;line-height:1}
+
+/* つまみ */
+.row{position:relative;height:74px;touch-action:none;cursor:pointer}
+.row .lab{position:absolute;left:0;top:10px;font-size:24px}
+.row .trk{position:absolute;top:0;bottom:0;right:22px}
+.row .rail{position:absolute;left:0;right:0;top:22px;height:6px;border-radius:3px;background:var(--track)}
+.row .tk{position:absolute;top:46px;font-size:20px;line-height:1;transform:translateX(-50%);color:var(--sub)}
+.row .tk.on{color:var(--c);font-size:23px;top:44px}
+.row .th{position:absolute;top:5px;width:40px;height:40px;margin-left:-20px;border-radius:50%;background:var(--c);transition:left .15s}
+.row .th:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
+.row.top{height:102px}
+.row.top+.row.top{margin-top:18px}
+.row.top .lab{top:0}
+.row.top .trk{top:28px;bottom:auto;height:74px}
+
+/* 図 */
+.pic{pointer-events:none}
+.u{position:absolute;transition:left .35s,top .35s,width .35s,height .35s,opacity .35s}
+.tape{border:3px solid var(--line);background:#ffffff;overflow:hidden}
+.tape .fill{position:absolute;background:var(--c);transition:width .35s,height .35s}
+.h .fill{left:0;top:0;bottom:0}
+.v .fill{left:0;right:0;bottom:0}
+.tape .cut{position:absolute;background:var(--line);transition:left .35s,bottom .35s,opacity .35s}
+.h .cut{top:0;bottom:0;width:3px;margin-left:-1.5px}
+.v .cut{left:0;right:0;height:3px;margin-bottom:-1.5px}
+.circ{border-radius:50%;background:conic-gradient(var(--c) calc(var(--p)*1%),#ffffff 0);transition:left .35s,top .35s,width .35s,height .35s,opacity .35s,--p .35s}
+.circ .rad{position:absolute;left:50%;top:0;width:3px;height:50%;margin-left:-1.5px;background:var(--line);transform-origin:50% 100%;transition:transform .35s,opacity .35s}
+.circ .rim{position:absolute;inset:0;border:3px solid var(--line);border-radius:50%}
+/* 図まるごとが1：図の上の「1」のかっこ */
+.br{position:absolute;transition:left .35s,top .35s,width .35s,height .35s,opacity .35s}
+.br .ln{position:absolute;left:1.5px;right:1.5px;top:45%;bottom:16%;border:3px solid var(--line);border-bottom:none}
+.br .one{position:absolute;left:50%;top:45%;transform:translate(-50%,-50%);margin-top:1.5px;line-height:1;padding:0 6px;background:#ffffff}
+.jump *{transition:none!important}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<div id="stage"></div>
+<script>
+const MAX = 10, SIDES = ['a', 'b'];
+const q = new URLSearchParams(location.search);
+const st = { a: { n: 1, d: 3 }, b: { n: 1, d: 6 } };
+SIDES.forEach(s => {
+  const m = /^(\d+)\/(\d+)$/.exec(q.get(s) || '');
+  if (m && +m[1] >= 1 && +m[1] <= MAX && +m[2] >= 1 && +m[2] <= MAX) st[s] = { n: +m[1], d: +m[2] };
+});
+let view = [1, 2, 3].includes(+q.get('v')) ? +q.get('v') : 1;
+let two = q.get('m') === '2';  // ふだんは分数1つ。くらべる時だけ2つ
+
+const stage = document.getElementById('stage');
+const el = (tag, cls, parent) => { const e = document.createElement(tag); if (cls) e.className = cls; if (parent) parent.appendChild(e); return e; };
+const put = (e, x, y, w, h) => { e.style.left = x + 'px'; e.style.top = y + 'px'; if (w != null) e.style.width = w + 'px'; if (h != null) e.style.height = h + 'px'; };
+
+// 1つ・2つ の切りかえ（オレンジの丸1つ＝分数1つ、オレンジと青＝2つくらべる）
+const mw = el('div', 'sw', stage);
+const mdb = [1, 2].map(m => {
+  const b = el('button', 'swb', mw);
+  b.type = 'button'; b.dataset.m = m; b.setAttribute('aria-label', m === 1 ? '分数を1つ見せる' : '分数を2つくらべる');
+  const ic = el('span', 'dts', b); el('span', 'dt a', ic); if (m === 2) el('span', 'dt b', ic);
+  b.addEventListener('click', () => { two = m === 2; render(true); });
+  return b;
+});
+
+// 図の切りかえ（字は出さず、形の絵だけ）
+const sw = el('div', 'sw', stage);
+const swb = ['よこのテープ', 'まるいケーキ', 'たてのテープ'].map((name, i) => {
+  const b = el('button', 'swb', sw);
+  b.type = 'button'; b.setAttribute('aria-label', name); b.dataset.v = i + 1;
+  el('span', 'ic ic' + (i + 1), b);
+  b.addEventListener('click', () => { view = i + 1; render(true); });
+  return b;
+});
+
+// つまみ（1〜10。丸をつかんで左右に引っぱる。列のどこを押してもその数へ動く）
+function slider(s, part, parent){
+  const row = el('div', 'row', parent);
+  el('div', 'lab', row).textContent = part === 'n' ? '分子' : '分母';
+  const trk = el('div', 'trk', row);
+  el('div', 'rail', trk);
+  const ticks = [];
+  for (let v = 1; v <= MAX; v++){ const t = el('div', 'tk', trk); t.textContent = v; t.style.left = (v - 1) / (MAX - 1) * 100 + '%'; ticks.push(t); }
+  const th = el('div', 'th', trk);
+  th.tabIndex = 0; th.setAttribute('role', 'slider');
+  th.setAttribute('aria-label', (s === 'a' ? '1つ目の分数の' : '2つ目の分数の') + (part === 'n' ? '分子' : '分母'));
+  th.setAttribute('aria-valuemin', 1); th.setAttribute('aria-valuemax', MAX);
+  const set = v => { v = Math.max(1, Math.min(MAX, v)); if (v !== st[s][part]){ st[s][part] = v; update(); } };
+  const at = e => { const r = trk.getBoundingClientRect(); set(Math.round((e.clientX - r.left) / r.width * (MAX - 1)) + 1); };
+  row.addEventListener('pointerdown', e => { row.setPointerCapture(e.pointerId); at(e); th.focus({ preventScroll: true }); });
+  row.addEventListener('pointermove', e => { if (row.hasPointerCapture(e.pointerId)) at(e); });
+  th.addEventListener('keydown', e => {
+    const k = { ArrowRight: 1, ArrowUp: 1, ArrowLeft: -1, ArrowDown: -1 }[e.key];
+    if (k){ e.preventDefault(); set(st[s][part] + k); }
+  });
+  return { row, trk, ticks, th };
+}
+
+// 分数ひとつ分のかたまり：分数・つまみ2本・3種類の図（1の図を10こまで）
+const F = {};
+SIDES.forEach(s => {
+  const o = F[s] = {};
+  o.frac = el('div', 'frac ' + s, stage);
+  o.num = el('div', '', o.frac); el('div', 'bar', o.frac); o.den = el('div', '', o.frac);
+  o.sls = el('div', 'sls ' + s, stage);
+  o.sl = { n: slider(s, 'n', o.sls), d: slider(s, 'd', o.sls) };
+  o.pic = {}; o.units = {};
+  [1, 2, 3].forEach(v => {
+    o.pic[v] = el('div', 'pic ' + ['', 'h', 'c', 'v'][v] + ' ' + s, stage);
+    o.units[v] = [];
+    for (let k = 0; k < MAX; k++){
+      const br = el('div', 'br', o.pic[v]);
+      el('div', 'ln', br); el('div', 'one', br).textContent = '1';
+      if (v === 2){
+        const u = el('div', 'u circ', o.pic[v]);
+        const cuts = []; for (let j = 0; j < MAX; j++) cuts.push(el('div', 'rad', u));
+        el('div', 'rim', u);
+        o.units[v].push({ u, br, cuts });
+      } else {
+        const u = el('div', 'u tape', o.pic[v]);
+        const fill = el('div', 'fill', u);
+        const cuts = []; for (let j = 1; j < MAX; j++) cuts.push(el('div', 'cut', u));
+        o.units[v].push({ u, br, fill, cuts });
+      }
+    }
+  });
+});
+const sign = el('div', 'sign', stage);
+
+// 置き場所（台の大きさはよこ1280×720・たて720×1280）
+function plan(land){
+  const P = {};
+  // pic の上から bt の高さは「1」のかっこの場所
+  if (!two){
+    if (view === 1) P.a = land ? { frac: [55, 226], pic: [220, 170, 1000, 212], sls: [220, 402, 1000], lab: 80, bt: 62 }
+                              : { frac: [18, 506], pic: [165, 450, 525, 212], sls: [165, 682, 525], lab: 72, bt: 62 };
+    else P.a = land ? { frac: [280, 486], pic: [140, 72, 1000, 396], sls: [440, 494, 560], lab: 80, bt: 62 }
+                    : { frac: [65, 820], pic: [60, 250, 600, 530], sls: [215, 824, 440], lab: 72, bt: 62 };
+    return P;
+  }
+  if (view === 1){
+    if (land){
+      SIDES.forEach((s, i) => { const y = 76 + i * 322; P[s] = { frac: [55, y + 19], pic: [220, y, 1000, 148], sls: [220, y + 164, 1000], lab: 80, bt: 52 }; });
+    } else {
+      SIDES.forEach((s, i) => { const y = 270 + i * 400; P[s] = { frac: [18, y + 41], pic: [165, y, 525, 182], sls: [165, y + 198, 525], lab: 72, bt: 62 }; });
+    }
+  } else if (land){
+    [330, 950].forEach((cx, i) => { P[SIDES[i]] = { frac: [cx - 65, 370], pic: [cx - 270, 76, 540, 278], sls: [cx - 270, 556, 540], lab: 80, bt: 54 }; });
+    P.sign = [590, 410];
+  } else {
+    [180, 540].forEach((cx, i) => { P[SIDES[i]] = { frac: [cx - 65, 680], pic: [cx - 160, 200, 320, 460], sls: [cx - 170, 860, 340], lab: 22, top: true, bt: 62 }; });
+    P.sign = [310, 720];
+  }
+  return P;
+}
+
+// 1の図を何こ並べるか（2つの分数で1この大きさをそろえる）
+const units = f => Math.max(1, Math.ceil(f.n / f.d));
+function cells(v, w, h, K, bt){
+  const g = 16;
+  if (v === 1){ const uw = (w - g * (K - 1)) / K; return i => [i * (uw + g), bt, uw, h - bt]; }
+  if (v === 3){ const uw = Math.min(150, (w - g * (K - 1)) / K), x0 = (w - uw * K - g * (K - 1)) / 2; return i => [x0 + i * (uw + g), bt, uw, h - bt]; }
+  let best = null;
+  for (let r = 1; r <= K; r++){ const c = Math.ceil(K / r), dm = Math.min((w - g * (c - 1)) / c, (h - g * (r - 1)) / r - bt); if (!best || dm > best.dm) best = { r, c, dm }; }
+  const { r, c, dm } = best, x0 = (w - c * dm - g * (c - 1)) / 2, y0 = (h - r * (dm + bt) - g * (r - 1)) / 2;
+  return i => [x0 + (i % c) * (dm + g), y0 + Math.floor(i / c) * (dm + bt + g) + bt, dm, dm];
+}
+
+let P = null;
+function update(){
+  const shown = two ? SIDES : ['a'];
+  const K = Math.max(...shown.map(s => units(st[s])));
+  shown.forEach(s => {
+    const f = st[s], o = F[s], val = f.n / f.d, kf = units(f);
+    o.num.textContent = f.n; o.den.textContent = f.d;
+    ['n', 'd'].forEach(part => {
+      const sl = o.sl[part], v = f[part];
+      sl.th.style.left = (v - 1) / (MAX - 1) * 100 + '%';
+      sl.th.setAttribute('aria-valuenow', v);
+      sl.ticks.forEach((t, i) => t.classList.toggle('on', i + 1 === v));
+    });
+    const bt = P[s].bt, at = cells(view, P[s].pic[2], P[s].pic[3], K, bt);
+    o.units[view].forEach((x, k) => {
+      const show = k < kf, both = [x.u, x.br];
+      const place = () => { const c = at(k); put(x.u, ...c); put(x.br, c[0], c[1] - bt, c[2], bt); x.br.style.fontSize = Math.round(bt * 0.7) + 'px'; };
+      if (show && x.u.style.opacity !== '1'){
+        both.forEach(e => { e.style.transition = 'none'; }); place(); void x.u.offsetWidth;
+        both.forEach(e => { e.style.transition = 'opacity .2s ease .3s'; });
+        setTimeout(() => both.forEach(e => { e.style.transition = ''; }), 600);
+      }
+      else if (k < K) place();
+      both.forEach(e => { e.style.opacity = show ? 1 : 0; });
+      const part = Math.max(0, Math.min(1, val - k)) * 100;
+      if (view === 1) x.fill.style.width = part + '%';
+      if (view === 3) x.fill.style.height = part + '%';
+      if (view === 2){
+        x.u.style.setProperty('--p', part);
+        x.cuts.forEach((c, j) => { const on = f.d > 1 && j < f.d; c.style.opacity = on ? 1 : 0; c.style.transform = 'rotate(' + (on ? j / f.d * 360 : 360) + 'deg)'; });
+      } else {
+        x.cuts.forEach((c, j) => { const on = j + 1 < f.d, pos = on ? (j + 1) / f.d * 100 + '%' : '100%'; c.style.opacity = on ? 1 : 0; if (view === 1) c.style.left = pos; else c.style.bottom = pos; });
+      }
+    });
+  });
+  const l = st.a.n * st.b.d, r = st.b.n * st.a.d;
+  sign.textContent = l > r ? '＞' : l < r ? '＜' : '＝';
+}
+
+function render(jump){
+  const land = innerWidth >= innerHeight, SW = land ? 1280 : 720, SH = land ? 720 : 1280;
+  const sc = Math.min(innerWidth / SW, innerHeight / SH);
+  stage.style.width = SW + 'px'; stage.style.height = SH + 'px';
+  stage.style.transform = 'translate(' + (innerWidth - SW * sc) / 2 + 'px,' + (innerHeight - SH * sc) / 2 + 'px) scale(' + sc + ')';
+  if (jump) stage.classList.add('jump');
+  P = plan(land);
+  put(sw, SW - 24 - 236, 16);
+  put(mw, SW - 24 - 236 - 28 - 154, 16);
+  swb.forEach(b => b.setAttribute('aria-pressed', +b.dataset.v === view));
+  mdb.forEach(b => b.setAttribute('aria-pressed', (+b.dataset.m === 2) === two));
+  SIDES.forEach(s => {
+    const o = F[s], p = P[s];
+    o.frac.style.display = o.sls.style.display = p ? '' : 'none';
+    [1, 2, 3].forEach(v => { o.pic[v].style.display = p && v === view ? 'block' : 'none'; });
+    if (!p) return;
+    put(o.frac, ...p.frac);
+    put(o.sls, p.sls[0], p.sls[1], p.sls[2]);
+    [o.sl.n, o.sl.d].forEach(sl => { sl.trk.style.left = p.lab + 'px'; sl.row.classList.toggle('top', !!p.top); });
+    put(o.pic[view], ...p.pic);
+  });
+  sign.style.display = P.sign ? 'block' : 'none';
+  if (P.sign) put(sign, ...P.sign);
+  update();
+  if (jump) requestAnimationFrame(() => requestAnimationFrame(() => stage.classList.remove('jump')));
+}
+addEventListener('resize', () => render(true));
+render(true);
+</script>
+</body>
+</html>
